@@ -17,10 +17,10 @@
   "dependencies": {
     "@giving-day/shared": "workspace:*",
     "@giving-day/ui": "workspace:*",
-    "@mantine/core": "^9.8.2",
-    "@mantine/hooks": "^9.8.2",
+    "@mantine/core": "^9.8.3",
+    "@mantine/hooks": "^9.8.3",
     "@sentry/react": "^10.78.0",
-    "@tabler/icons-react": "^3.53.0",
+    "@tabler/icons-react": "^3.55.0",
     "@tanstack/query-sync-storage-persister": "^5.108.4",
     "@tanstack/react-query": "^5.108.4",
     "@tanstack/react-query-persist-client": "^5.108.4",
