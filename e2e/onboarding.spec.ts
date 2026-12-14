@@ -15,6 +15,22 @@ async function fillRequiredOnboardingFields(page: Page): Promise<void> {
   await page.locator('input[name="phone"]').fill('050-1234567');
 }
 
+async function stubConfiguredVapidPublicKey(page: Page): Promise<void> {
+  await page.route(
+    '**/api/push-subscriptions/vapid-public-key',
+    async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          publicKey: 'BFakeVapidPublicKeyForE2ETestsOnly',
+          configured: true,
+        }),
+      });
+    }
+  );
+}
+
 test.describe('Onboarding save', () => {
   test.beforeEach(async ({ context }) => {
     await context.grantPermissions(['notifications'], {
@@ -30,6 +46,7 @@ test.describe('Onboarding save', () => {
     await stubOnboardingSubmit(page, (body) => {
       submitted.push(body);
     });
+    await stubConfiguredVapidPublicKey(page);
 
     await page.goto('/onboarding');
     await expect(page.getByTestId('onboarding-page')).toBeVisible();
@@ -62,6 +79,7 @@ test.describe('Onboarding save', () => {
     await stubOnboardingSubmit(page, (body) => {
       submitted.push(body);
     });
+    await stubConfiguredVapidPublicKey(page);
 
     await page.goto('/onboarding');
     await expect(page.getByTestId('onboarding-page')).toBeVisible();
@@ -85,24 +103,5 @@ test.describe('Onboarding save', () => {
       phone: '+972501234567',
       birthDate: '1990-03-15',
     });
-  });
-
-  test('shows notification prompt and continues after skip', async ({
-    page,
-  }) => {
-    await stubAuthenticatedSession(page, newProfile);
-    await stubOnboardingSubmit(page);
-
-    await page.goto('/onboarding');
-    await fillRequiredOnboardingFields(page);
-    await page
-      .getByTestId('onboarding-page')
-      .locator('button[type="submit"]')
-      .click();
-
-    await expect(page.getByTestId('notification-prompt')).toBeVisible();
-    await expect(page.getByTestId('notification-enable')).toBeVisible();
-    await page.getByTestId('notification-skip').click();
-    await expect(page.getByTestId('home-page')).toBeVisible();
   });
 });

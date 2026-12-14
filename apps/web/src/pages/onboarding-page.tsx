@@ -24,7 +24,11 @@ import {
   promptInstall,
   shouldShowIosInstallHelp,
 } from '../auth/pwa-install';
-import { subscribeAndSavePushSubscription } from '../auth/web-push';
+import {
+  fetchVapidPublicKey,
+  isWebPushSupported,
+  subscribeAndSavePushSubscription,
+} from '../auth/web-push';
 import { LTR_INPUT_STYLES } from '../a11y/ltr-input-styles';
 import { useLanguage } from '../i18n/use-language';
 import { AppChrome } from '../layout/app-chrome';
@@ -84,6 +88,24 @@ export function OnboardingPage(): JSX.Element {
     'denied' | 'unsupported' | 'error' | null
   >(null);
 
+  const shouldOfferNotifications = async (): Promise<boolean> => {
+    if (!isWebPushSupported()) {
+      return false;
+    }
+
+    try {
+      const vapid = await fetchVapidPublicKey();
+      return (
+        vapid.configured &&
+        vapid.publicKey !== null &&
+        vapid.publicKey.length > 0
+      );
+    } catch {
+      // Keep the prompt when the key lookup fails; enable still handles errors.
+      return true;
+    }
+  };
+
   useEffect(() => {
     if (user === null) {
       return;
@@ -126,10 +148,11 @@ export function OnboardingPage(): JSX.Element {
         setNotificationHint('denied');
         return;
       }
-      if (
-        result.status === 'unsupported' ||
-        result.status === 'not_configured'
-      ) {
+      if (result.status === 'not_configured') {
+        await continueAfterNotifications();
+        return;
+      }
+      if (result.status === 'unsupported') {
         setNotificationHint('unsupported');
         return;
       }
@@ -182,7 +205,11 @@ export function OnboardingPage(): JSX.Element {
     try {
       await completeOnboarding(toOnboardingRequest(parsed.data));
       await setLanguage(parsed.data.locale);
-      setPhase('notifications');
+      if (await shouldOfferNotifications()) {
+        setPhase('notifications');
+        return;
+      }
+      await continueAfterNotifications();
     } catch {
       setSubmitError(true);
     } finally {
@@ -254,9 +281,6 @@ export function OnboardingPage(): JSX.Element {
                 : t('notifications_continue')}
             </AppButton>
           </Stack>
-          {notificationBusy ? (
-            <LoadingState label={t('notifications_enabling')} />
-          ) : null}
         </Stack>
       </AppChrome>
     );

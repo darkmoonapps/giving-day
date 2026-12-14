@@ -21,6 +21,14 @@ async function fillRequiredFields(
   );
 }
 
+function stubPushAvailable(): void {
+  vi.spyOn(webPush, 'isWebPushSupported').mockReturnValue(true);
+  vi.spyOn(webPush, 'fetchVapidPublicKey').mockResolvedValue({
+    publicKey: 'AQID',
+    configured: true,
+  });
+}
+
 describe('OnboardingPage notification prompt', () => {
   beforeEach(() => {
     vi.stubGlobal(
@@ -42,6 +50,7 @@ describe('OnboardingPage notification prompt', () => {
   });
 
   it('shows the notification prompt after saving the profile', async () => {
+    stubPushAvailable();
     const user = userEvent.setup();
     renderApp('/onboarding');
 
@@ -56,7 +65,46 @@ describe('OnboardingPage notification prompt', () => {
     expect(screen.getByTestId('notification-skip')).toBeInTheDocument();
   });
 
+  it('skips the notification step when web push is unsupported', async () => {
+    vi.spyOn(webPush, 'isWebPushSupported').mockReturnValue(false);
+    const subscribe = vi.spyOn(webPush, 'subscribeAndSavePushSubscription');
+    const user = userEvent.setup();
+    renderApp('/onboarding');
+
+    await screen.findByTestId('onboarding-page');
+    await fillRequiredFields(user);
+    await user.click(screen.getByRole('button', { name: /שמירה והמשך|Save/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('home-page')).toBeInTheDocument();
+    });
+    expect(screen.queryByTestId('notification-prompt')).not.toBeInTheDocument();
+    expect(subscribe).not.toHaveBeenCalled();
+  });
+
+  it('skips the notification step when VAPID is not configured', async () => {
+    vi.spyOn(webPush, 'isWebPushSupported').mockReturnValue(true);
+    vi.spyOn(webPush, 'fetchVapidPublicKey').mockResolvedValue({
+      publicKey: null,
+      configured: false,
+    });
+    const subscribe = vi.spyOn(webPush, 'subscribeAndSavePushSubscription');
+    const user = userEvent.setup();
+    renderApp('/onboarding');
+
+    await screen.findByTestId('onboarding-page');
+    await fillRequiredFields(user);
+    await user.click(screen.getByRole('button', { name: /שמירה והמשך|Save/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('home-page')).toBeInTheDocument();
+    });
+    expect(screen.queryByTestId('notification-prompt')).not.toBeInTheDocument();
+    expect(subscribe).not.toHaveBeenCalled();
+  });
+
   it('skips push subscribe and lands on home', async () => {
+    stubPushAvailable();
     const subscribe = vi
       .spyOn(webPush, 'subscribeAndSavePushSubscription')
       .mockResolvedValue({ status: 'unsupported' });
@@ -76,6 +124,7 @@ describe('OnboardingPage notification prompt', () => {
   });
 
   it('enables notifications then continues to home', async () => {
+    stubPushAvailable();
     vi.spyOn(webPush, 'subscribeAndSavePushSubscription').mockResolvedValue({
       status: 'subscribed',
       subscription: {
@@ -103,6 +152,7 @@ describe('OnboardingPage notification prompt', () => {
   });
 
   it('handles denied permission without blocking continue', async () => {
+    stubPushAvailable();
     vi.spyOn(webPush, 'subscribeAndSavePushSubscription').mockResolvedValue({
       status: 'permission_denied',
     });

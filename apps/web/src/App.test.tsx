@@ -320,14 +320,10 @@ describe('onboarding form', () => {
     expect(screen.getByLabelText(/אימייל/)).toHaveAttribute('readonly');
     await user.click(screen.getByRole('button', { name: 'שמירה והמשך' }));
 
-    expect(
-      await screen.findByTestId('notification-prompt')
-    ).toBeInTheDocument();
-    await user.click(screen.getByTestId('notification-skip'));
-
     await waitFor(() => {
       expect(screen.getByTestId('home-page')).toBeInTheDocument();
     });
+    expect(screen.queryByTestId('notification-prompt')).not.toBeInTheDocument();
 
     const onboardingCall = fetchMock.mock.calls.find((call) =>
       String(call[0]).includes('/api/auth/onboarding')
@@ -378,14 +374,10 @@ describe('onboarding form', () => {
     });
     await user.click(screen.getByRole('button', { name: 'שמירה והמשך' }));
 
-    expect(
-      await screen.findByTestId('notification-prompt')
-    ).toBeInTheDocument();
-    await user.click(screen.getByTestId('notification-skip'));
-
     await waitFor(() => {
       expect(screen.getByTestId('home-page')).toBeInTheDocument();
     });
+    expect(screen.queryByTestId('notification-prompt')).not.toBeInTheDocument();
 
     const onboardingCall = fetchMock.mock.calls.find((call) =>
       String(call[0]).includes('/api/auth/onboarding')
