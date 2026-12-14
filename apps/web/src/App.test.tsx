@@ -320,6 +320,11 @@ describe('onboarding form', () => {
     expect(screen.getByLabelText(/אימייל/)).toHaveAttribute('readonly');
     await user.click(screen.getByRole('button', { name: 'שמירה והמשך' }));
 
+    expect(
+      await screen.findByTestId('notification-prompt')
+    ).toBeInTheDocument();
+    await user.click(screen.getByTestId('notification-skip'));
+
     await waitFor(() => {
       expect(screen.getByTestId('home-page')).toBeInTheDocument();
     });
@@ -372,6 +377,11 @@ describe('onboarding form', () => {
       target: { value: '1990-03-15' },
     });
     await user.click(screen.getByRole('button', { name: 'שמירה והמשך' }));
+
+    expect(
+      await screen.findByTestId('notification-prompt')
+    ).toBeInTheDocument();
+    await user.click(screen.getByTestId('notification-skip'));
 
     await waitFor(() => {
       expect(screen.getByTestId('home-page')).toBeInTheDocument();

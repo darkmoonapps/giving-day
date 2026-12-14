@@ -247,6 +247,11 @@ describe('JoinPage', () => {
     await user.type(screen.getByLabelText(/מספר טלפון/), '050-1234567');
     await user.click(screen.getByRole('button', { name: 'שמירה והמשך' }));
 
+    expect(
+      await screen.findByTestId('notification-prompt')
+    ).toBeInTheDocument();
+    await user.click(screen.getByTestId('notification-skip'));
+
     await waitFor(() => {
       expect(screen.getByTestId('join-waiting')).toBeInTheDocument();
     });

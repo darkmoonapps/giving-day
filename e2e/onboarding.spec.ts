@@ -40,6 +40,9 @@ test.describe('Onboarding save', () => {
       .locator('button[type="submit"]')
       .click();
 
+    await expect(page.getByTestId('notification-prompt')).toBeVisible();
+    await page.getByTestId('notification-skip').click();
+
     await expect(page.getByTestId('home-page')).toBeVisible();
     await expect(page.getByTestId('onboarding-page')).toHaveCount(0);
     expect(submitted).toHaveLength(1);
@@ -70,6 +73,9 @@ test.describe('Onboarding save', () => {
       .locator('button[type="submit"]')
       .click();
 
+    await expect(page.getByTestId('notification-prompt')).toBeVisible();
+    await page.getByTestId('notification-skip').click();
+
     await expect(page.getByTestId('home-page')).toBeVisible();
     await expect(page.getByTestId('onboarding-page')).toHaveCount(0);
     expect(submitted).toHaveLength(1);
@@ -79,5 +85,24 @@ test.describe('Onboarding save', () => {
       phone: '+972501234567',
       birthDate: '1990-03-15',
     });
+  });
+
+  test('shows notification prompt and continues after skip', async ({
+    page,
+  }) => {
+    await stubAuthenticatedSession(page, newProfile);
+    await stubOnboardingSubmit(page);
+
+    await page.goto('/onboarding');
+    await fillRequiredOnboardingFields(page);
+    await page
+      .getByTestId('onboarding-page')
+      .locator('button[type="submit"]')
+      .click();
+
+    await expect(page.getByTestId('notification-prompt')).toBeVisible();
+    await expect(page.getByTestId('notification-enable')).toBeVisible();
+    await page.getByTestId('notification-skip').click();
+    await expect(page.getByTestId('home-page')).toBeVisible();
   });
 });
