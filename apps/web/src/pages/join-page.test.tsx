@@ -9,6 +9,7 @@ import {
   postAuthPath,
   readPersistedJoinToken,
 } from '../join/join-token-storage';
+import * as webPush from '../auth/web-push';
 import { createAuthFetchMock, fakeUser } from '../test/auth-fixtures';
 import {
   FAKE_JOIN_TOKEN,
@@ -251,6 +252,105 @@ describe('JoinPage', () => {
       expect(screen.getByTestId('join-waiting')).toBeInTheDocument();
     });
     expect(screen.queryByTestId('notification-prompt')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('home-page')).not.toBeInTheDocument();
+  });
+
+  it('keeps the join token after skipping the notification prompt', async () => {
+    const fetchMock = vi.fn(
+      createJoinFetchMock({
+        auth: {
+          refresh: 'ok',
+          user: fakeUser({
+            firstName: null,
+            lastName: null,
+            phone: null,
+            email: null,
+            onboardedAt: null,
+          }),
+        },
+        redeem: holonRedeemResponse('pending'),
+      })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    vi.spyOn(webPush, 'isWebPushSupported').mockReturnValue(true);
+    vi.spyOn(webPush, 'fetchVapidPublicKey').mockResolvedValue({
+      publicKey: 'AQID',
+      configured: true,
+    });
+    const user = userEvent.setup();
+
+    renderApp(`/join/${FAKE_JOIN_TOKEN}`);
+    await screen.findByTestId('onboarding-page');
+
+    await user.type(screen.getByLabelText(/שם פרטי/), 'Noa');
+    await user.type(screen.getByLabelText(/שם משפחה/), 'Cohen');
+    await user.type(screen.getByLabelText(/מספר טלפון/), '050-1234567');
+    await user.click(screen.getByRole('button', { name: 'שמירה והמשך' }));
+
+    expect(
+      await screen.findByTestId('notification-prompt')
+    ).toBeInTheDocument();
+    expect(readPersistedJoinToken()).toBe(FAKE_JOIN_TOKEN);
+    await user.click(screen.getByTestId('notification-skip'));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('join-waiting')).toBeInTheDocument();
+    });
+    expect(screen.queryByTestId('home-page')).not.toBeInTheDocument();
+  });
+
+  it('keeps the join token after enabling notifications', async () => {
+    const fetchMock = vi.fn(
+      createJoinFetchMock({
+        auth: {
+          refresh: 'ok',
+          user: fakeUser({
+            firstName: null,
+            lastName: null,
+            phone: null,
+            email: null,
+            onboardedAt: null,
+          }),
+        },
+        redeem: holonRedeemResponse('pending'),
+      })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    vi.spyOn(webPush, 'isWebPushSupported').mockReturnValue(true);
+    vi.spyOn(webPush, 'fetchVapidPublicKey').mockResolvedValue({
+      publicKey: 'AQID',
+      configured: true,
+    });
+    vi.spyOn(webPush, 'subscribeAndSavePushSubscription').mockResolvedValue({
+      status: 'subscribed',
+      subscription: {
+        id: '44444444-4444-4444-8444-444444444444',
+        endpoint: 'https://push.example.com/fake-subscription',
+        userAgent: 'GivingDayTest',
+        createdAt: '2026-10-28T09:00:00.000Z',
+        lastSuccessAt: null,
+        failedCount: 0,
+        disabledAt: null,
+      },
+    });
+    const user = userEvent.setup();
+
+    renderApp(`/join/${FAKE_JOIN_TOKEN}`);
+    await screen.findByTestId('onboarding-page');
+
+    await user.type(screen.getByLabelText(/שם פרטי/), 'Noa');
+    await user.type(screen.getByLabelText(/שם משפחה/), 'Cohen');
+    await user.type(screen.getByLabelText(/מספר טלפון/), '050-1234567');
+    await user.click(screen.getByRole('button', { name: 'שמירה והמשך' }));
+
+    expect(
+      await screen.findByTestId('notification-prompt')
+    ).toBeInTheDocument();
+    await user.click(screen.getByTestId('notification-enable'));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('join-waiting')).toBeInTheDocument();
+    });
     expect(screen.queryByTestId('home-page')).not.toBeInTheDocument();
   });
 
