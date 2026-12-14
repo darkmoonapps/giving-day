@@ -323,6 +323,7 @@ describe('onboarding form', () => {
     await waitFor(() => {
       expect(screen.getByTestId('home-page')).toBeInTheDocument();
     });
+    expect(screen.queryByTestId('notification-prompt')).not.toBeInTheDocument();
 
     const onboardingCall = fetchMock.mock.calls.find((call) =>
       String(call[0]).includes('/api/auth/onboarding')
@@ -376,6 +377,7 @@ describe('onboarding form', () => {
     await waitFor(() => {
       expect(screen.getByTestId('home-page')).toBeInTheDocument();
     });
+    expect(screen.queryByTestId('notification-prompt')).not.toBeInTheDocument();
 
     const onboardingCall = fetchMock.mock.calls.find((call) =>
       String(call[0]).includes('/api/auth/onboarding')

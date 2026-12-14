@@ -81,7 +81,14 @@ test.describe('City join link', () => {
       .locator('button[type="submit"]')
       .click();
 
-    await expect(page.getByTestId('join-waiting')).toBeVisible();
+    const notificationPrompt = page.getByTestId('notification-prompt');
+    const joinWaiting = page.getByTestId('join-waiting');
+    await expect(notificationPrompt.or(joinWaiting)).toBeVisible();
+    if (await notificationPrompt.isVisible()) {
+      await page.getByTestId('notification-skip').click();
+    }
+
+    await expect(joinWaiting).toBeVisible();
     await expect(page).toHaveURL(/\/join\/fake-join-token/);
     await expect(page.getByTestId('home-page')).toHaveCount(0);
   });

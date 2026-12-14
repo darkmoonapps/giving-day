@@ -22,9 +22,13 @@ import { postAuthPath } from '../join/join-token-storage';
 import {
   canPromptInstall,
   promptInstall,
-  requestNotificationPermission,
   shouldShowIosInstallHelp,
 } from '../auth/pwa-install';
+import {
+  fetchVapidPublicKey,
+  isWebPushSupported,
+  subscribeAndSavePushSubscription,
+} from '../auth/web-push';
 import { LTR_INPUT_STYLES } from '../a11y/ltr-input-styles';
 import { useLanguage } from '../i18n/use-language';
 import { AppChrome } from '../layout/app-chrome';
@@ -32,7 +36,7 @@ import { AppChrome } from '../layout/app-chrome';
 const VALIDATION_KEYS = ['required', 'phone_e164', 'invalid_date'] as const;
 
 type ValidationKey = (typeof VALIDATION_KEYS)[number];
-type OnboardingPhase = 'form' | 'install';
+type OnboardingPhase = 'form' | 'notifications' | 'install';
 
 interface FormErrors {
   firstName?: string;
@@ -79,6 +83,28 @@ export function OnboardingPage(): JSX.Element {
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitError, setSubmitError] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [notificationBusy, setNotificationBusy] = useState(false);
+  const [notificationHint, setNotificationHint] = useState<
+    'denied' | 'unsupported' | 'error' | null
+  >(null);
+
+  const shouldOfferNotifications = async (): Promise<boolean> => {
+    if (!isWebPushSupported()) {
+      return false;
+    }
+
+    try {
+      const vapid = await fetchVapidPublicKey();
+      return (
+        vapid.configured &&
+        vapid.publicKey !== null &&
+        vapid.publicKey.length > 0
+      );
+    } catch {
+      // Keep the prompt when the key lookup fails; enable still handles errors.
+      return true;
+    }
+  };
 
   useEffect(() => {
     if (user === null) {
@@ -99,9 +125,7 @@ export function OnboardingPage(): JSX.Element {
     void navigate(postAuthPath(), { replace: true });
   };
 
-  const runPostOnboardingPrompts = async (): Promise<void> => {
-    await requestNotificationPermission();
-
+  const continueAfterNotifications = async (): Promise<void> => {
     if (canPromptInstall()) {
       await promptInstall();
     }
@@ -112,6 +136,45 @@ export function OnboardingPage(): JSX.Element {
     }
 
     finishAndGoHome();
+  };
+
+  const handleEnableNotifications = async (): Promise<void> => {
+    setNotificationBusy(true);
+    setNotificationHint(null);
+
+    try {
+      const result = await subscribeAndSavePushSubscription();
+      if (result.status === 'permission_denied') {
+        setNotificationHint('denied');
+        return;
+      }
+      if (result.status === 'not_configured') {
+        await continueAfterNotifications();
+        return;
+      }
+      if (result.status === 'unsupported') {
+        setNotificationHint('unsupported');
+        return;
+      }
+      if (result.status === 'error') {
+        setNotificationHint('error');
+        return;
+      }
+
+      await continueAfterNotifications();
+    } finally {
+      setNotificationBusy(false);
+    }
+  };
+
+  const handleSkipNotifications = async (): Promise<void> => {
+    setNotificationBusy(true);
+    setNotificationHint(null);
+    try {
+      await continueAfterNotifications();
+    } finally {
+      setNotificationBusy(false);
+    }
   };
 
   const handleSubmit = async (
@@ -142,13 +205,86 @@ export function OnboardingPage(): JSX.Element {
     try {
       await completeOnboarding(toOnboardingRequest(parsed.data));
       await setLanguage(parsed.data.locale);
-      await runPostOnboardingPrompts();
+      if (await shouldOfferNotifications()) {
+        setPhase('notifications');
+        return;
+      }
+      await continueAfterNotifications();
     } catch {
       setSubmitError(true);
     } finally {
       setSubmitting(false);
     }
   };
+
+  if (phase === 'notifications') {
+    return (
+      <AppChrome>
+        <Stack gap="lg" component="section" data-testid="notification-prompt">
+          <div>
+            <AppTitle order={1}>{t('notifications_title')}</AppTitle>
+            <AppText mt="xs">{t('notifications_body')}</AppText>
+          </div>
+
+          {notificationHint === 'denied' ? (
+            <AppAlert
+              color="yellow"
+              title={t('notifications_denied_title')}
+              data-testid="notification-denied"
+            >
+              {t('notifications_denied_body')}
+            </AppAlert>
+          ) : null}
+          {notificationHint === 'unsupported' ? (
+            <AppAlert
+              color="yellow"
+              title={t('notifications_unsupported_title')}
+              data-testid="notification-unsupported"
+            >
+              {t('notifications_unsupported_body')}
+            </AppAlert>
+          ) : null}
+          {notificationHint === 'error' ? (
+            <AppAlert
+              color="red"
+              title={tCommon('error.unexpected_title')}
+              data-testid="notification-error"
+            >
+              {t('notifications_error_body')}
+            </AppAlert>
+          ) : null}
+
+          <Stack gap="sm">
+            {notificationHint === null ? (
+              <AppButton
+                disabled={notificationBusy}
+                data-testid="notification-enable"
+                onClick={() => {
+                  void handleEnableNotifications();
+                }}
+              >
+                {notificationBusy
+                  ? t('notifications_enabling')
+                  : t('notifications_enable')}
+              </AppButton>
+            ) : null}
+            <AppButton
+              variant="light"
+              disabled={notificationBusy}
+              data-testid="notification-skip"
+              onClick={() => {
+                void handleSkipNotifications();
+              }}
+            >
+              {notificationHint === null
+                ? t('notifications_skip')
+                : t('notifications_continue')}
+            </AppButton>
+          </Stack>
+        </Stack>
+      </AppChrome>
+    );
+  }
 
   if (phase === 'install') {
     return (
