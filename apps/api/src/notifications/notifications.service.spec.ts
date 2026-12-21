@@ -676,4 +676,89 @@ describe('NotificationsService', () => {
       },
     });
   });
+
+  describe('notifyUser membership_approved', () => {
+    const dedupeKey = `membership_approved:99999999-9999-4999-8999-999999999999`;
+
+    it('sends membership_approved with cityName and records a sent log', async () => {
+      mockPrisma.pushSubscription.findMany.mockResolvedValue([pushSub]);
+
+      const status = await service.notifyUser({
+        userId: VOLUNTEER_A_ID,
+        cityId: CITY_A_ID,
+        locale: 'he',
+        templateKey: 'membership_approved',
+        dedupeKey,
+        vars: { cityName: 'חולון' },
+        data: {
+          cityId: CITY_A_ID,
+          membershipId: '99999999-9999-4999-8999-999999999999',
+          templateKey: 'membership_approved',
+        },
+      });
+
+      expect(status).toBe('sent');
+      expect(provider.send).toHaveBeenCalledOnce();
+      expect(mockPrisma.notificationLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          userId: VOLUNTEER_A_ID,
+          templateKey: 'membership_approved',
+          status: 'sent',
+          dedupeKey,
+        }),
+      });
+    });
+
+    it('skips when membership_approved was already logged', async () => {
+      mockPrisma.notificationLog.findUnique.mockResolvedValue({
+        id: 'log-membership-approved',
+      });
+
+      const status = await service.notifyUser({
+        userId: VOLUNTEER_A_ID,
+        cityId: CITY_A_ID,
+        locale: 'he',
+        templateKey: 'membership_approved',
+        dedupeKey,
+        vars: { cityName: 'חולון' },
+        data: {
+          cityId: CITY_A_ID,
+          membershipId: '99999999-9999-4999-8999-999999999999',
+          templateKey: 'membership_approved',
+        },
+      });
+
+      expect(status).toBe('skipped');
+      expect(provider.send).not.toHaveBeenCalled();
+      expect(mockPrisma.notificationLog.create).not.toHaveBeenCalled();
+    });
+
+    it('logs failure when the user has no push subscription', async () => {
+      mockPrisma.pushSubscription.findMany.mockResolvedValue([]);
+
+      const status = await service.notifyUser({
+        userId: VOLUNTEER_A_ID,
+        cityId: CITY_A_ID,
+        locale: 'en',
+        templateKey: 'membership_approved',
+        dedupeKey,
+        vars: { cityName: 'Holon' },
+        data: {
+          cityId: CITY_A_ID,
+          membershipId: '99999999-9999-4999-8999-999999999999',
+          templateKey: 'membership_approved',
+        },
+      });
+
+      expect(status).toBe('failed');
+      expect(provider.send).not.toHaveBeenCalled();
+      expect(mockPrisma.notificationLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          status: 'failed',
+          error: 'notifications.no_subscription',
+          dedupeKey,
+        }),
+      });
+    });
+  });
 });

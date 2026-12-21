@@ -3,6 +3,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import {
@@ -57,6 +58,7 @@ import {
 } from '../abilities/ability.factory';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { AuthService } from '../auth/auth.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { assertCanOnCity } from './city-access';
 import type { AddCoordinatorDto } from './dto/add-coordinator.dto';
@@ -64,11 +66,17 @@ import type { CreateCityDto } from './dto/create-city.dto';
 import type { UpdateCitySettingsDto } from './dto/update-city-settings.dto';
 import { generateJoinToken, hashJoinToken, joinLinkUrl } from './join-token';
 
+type MembershipUserFields = Pick<
+  User,
+  'id' | 'firstName' | 'lastName' | 'email' | 'phone' | 'archivedAt'
+>;
+
 type MembershipWithUser = CityMembership & {
-  user: Pick<
-    User,
-    'id' | 'firstName' | 'lastName' | 'email' | 'phone' | 'archivedAt'
-  >;
+  user: MembershipUserFields;
+};
+
+type MembershipWithLocale = CityMembership & {
+  user: MembershipUserFields & Pick<User, 'locale'>;
 };
 
 type JoinableCity = Pick<
@@ -82,16 +90,20 @@ const MEMBERSHIP_USER_SELECT = {
   lastName: true,
   email: true,
   phone: true,
+  locale: true,
   archivedAt: true,
 } as const;
 
 @Injectable()
 export class CitiesService {
+  private readonly logger = new Logger(CitiesService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly abilityFactory: AbilityFactory,
     private readonly authService: AuthService,
-    private readonly auditLogs: AuditLogsService
+    private readonly auditLogs: AuditLogsService,
+    private readonly notificationsService: NotificationsService
   ) {}
 
   async createCity(
@@ -632,7 +644,7 @@ export class CitiesService {
   ): Promise<CityMembershipRecord> {
     const ability = this.abilityFactory.createForUser(actor);
     assertCanOnCity(ability, 'approve', 'CityMembership', cityId);
-    await this.requireCity(cityId);
+    const city = await this.requireCity(cityId);
 
     const membership = await this.requirePendingMembership(
       cityId,
@@ -670,11 +682,9 @@ export class CitiesService {
       return updated;
     });
 
-    // TODO(notifications): send membership_approved push to saved.userId
-    // (Flow 10 / ADR 0020). Hook: NotificationsService.notifyUser with
-    // templateKey 'membership_approved' and dedupeKey
-    // `membership_approved:${saved.id}`. A leaked join link must never
-    // skip this coordinator approval step.
+    // Flow 10 / ADR 0020: approval is always required; a leaked join link
+    // never skips this step. Push failures must not undo the approval.
+    await this.notifyMembershipApproved(saved, city);
 
     return this.toMembershipRecordDto(saved);
   }
@@ -914,12 +924,43 @@ export class CitiesService {
     await this.authService.revokeAllUserSessions(userId);
   }
 
-  private async requireCity(cityId: string): Promise<void> {
+  private async requireCity(cityId: string): Promise<City> {
     const city = await this.prisma.city.findUnique({
       where: { id: cityId },
     });
     if (!city || city.archivedAt) {
       throw new NotFoundException('cities.not_found');
+    }
+    return city;
+  }
+
+  private async notifyMembershipApproved(
+    membership: MembershipWithLocale,
+    city: City
+  ): Promise<void> {
+    const locale = membership.user.locale;
+    const cityName = locale === 'en' ? city.nameEn : city.nameHe;
+
+    try {
+      await this.notificationsService.notifyUser({
+        userId: membership.userId,
+        cityId: membership.cityId,
+        locale,
+        templateKey: 'membership_approved',
+        dedupeKey: `membership_approved:${membership.id}`,
+        vars: { cityName },
+        data: {
+          cityId: membership.cityId,
+          membershipId: membership.id,
+          templateKey: 'membership_approved',
+        },
+      });
+    } catch (error: unknown) {
+      this.logger.warn(
+        `membership_approved push failed for membership ${membership.id}: ${
+          error instanceof Error ? error.message : 'unknown_error'
+        }`
+      );
     }
   }
 
