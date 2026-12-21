@@ -23,6 +23,7 @@ import {
   formatDistributionDate,
   isUuid,
 } from '../distribution-days/format-day';
+import { useDistributionDaySse } from '../distribution-days/use-distribution-day-sse';
 import { useLanguage } from '../i18n/use-language';
 import { AppChrome } from '../layout/app-chrome';
 import { useSession } from '../auth/session-provider';
@@ -71,6 +72,7 @@ export function CoordinatorDayDashboardPage(): JSX.Element {
   const responsesQuery = useListDayParticipations(cityId ?? '', dayId ?? '', {
     query: { enabled: allowed },
   });
+  const liveState = useDistributionDaySse(cityId, dayId, allowed);
 
   const dashboard = dashboardQuery.data;
   const responses = responsesQuery.data?.responses ?? [];
@@ -138,6 +140,19 @@ export function CoordinatorDayDashboardPage(): JSX.Element {
               </AppText>
               <AppText c="dimmed" mt="sm">
                 {t('dashboard_subtitle')}
+              </AppText>
+              <AppText
+                c="dimmed"
+                size="sm"
+                mt="xs"
+                data-testid="dashboard-live-status"
+                aria-live="polite"
+              >
+                {liveState === 'live'
+                  ? t('dashboard_live')
+                  : liveState === 'reconnecting'
+                    ? t('dashboard_live_reconnecting')
+                    : t('dashboard_live_connecting')}
               </AppText>
             </div>
 

@@ -9,6 +9,7 @@ import { Prisma } from '@prisma/client';
 import { AbilityFactory } from '../abilities/ability.factory';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { DeliveriesService } from '../deliveries/deliveries.service';
+import { DistributionDayEventsService } from '../events/distribution-day-events.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import {
@@ -135,6 +136,10 @@ describe('DistributionDaysService', () => {
     record: vi.fn().mockResolvedValue(undefined),
   };
 
+  const mockDayEvents = {
+    publish: vi.fn(),
+  };
+
   beforeEach(async () => {
     vi.clearAllMocks();
     mockPrisma.city.findUnique.mockResolvedValue(city);
@@ -170,6 +175,10 @@ describe('DistributionDaysService', () => {
         {
           provide: AuditLogsService,
           useValue: mockAuditLogs,
+        },
+        {
+          provide: DistributionDayEventsService,
+          useValue: mockDayEvents,
         },
       ],
     }).compile();
@@ -391,6 +400,13 @@ describe('DistributionDaysService', () => {
         })
       );
       expect(mockPrisma.delivery.updateMany).not.toHaveBeenCalled();
+      expect(mockDayEvents.publish).toHaveBeenCalledWith(
+        'volunteer-confirmed',
+        {
+          dayId: publishedDay.id,
+          cityId: CITY_A_ID,
+        }
+      );
     });
 
     it('requires a reason and unassigns deliveries when declining', async () => {
@@ -400,6 +416,7 @@ describe('DistributionDaysService', () => {
         status: 'declined',
         cancelReason: 'Family event in Holon',
       });
+      mockPrisma.delivery.updateMany.mockResolvedValue({ count: 2 });
 
       const result = await service.respond(
         CITY_A_ID,
@@ -422,6 +439,14 @@ describe('DistributionDaysService', () => {
           status: 'unassigned',
           assignedAt: null,
         },
+      });
+      expect(mockDayEvents.publish).toHaveBeenCalledWith('volunteer-declined', {
+        dayId: publishedDay.id,
+        cityId: CITY_A_ID,
+      });
+      expect(mockDayEvents.publish).toHaveBeenCalledWith('elder-unassigned', {
+        dayId: publishedDay.id,
+        cityId: CITY_A_ID,
       });
     });
 

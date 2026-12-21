@@ -1177,6 +1177,36 @@
         ]
       }
     },
+    "/api/events/distribution-day/{dayId}": {
+      "get": {
+        "operationId": "streamDistributionDayEvents",
+        "parameters": [
+          {
+            "name": "dayId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Subscribe to live coordinator dashboard updates for one distribution day (SSE)",
+        "tags": [
+          "events"
+        ]
+      }
+    },
     "/api/cities/{cityId}/distribution-days": {
       "get": {
         "operationId": "listDistributionDays",

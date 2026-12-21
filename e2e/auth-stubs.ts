@@ -272,6 +272,18 @@ export async function stubDistributionDayApi(
     ],
   };
 
+  await page.route('**/api/events/distribution-day/**', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'text/event-stream',
+      body: '',
+      headers: {
+        'Cache-Control': 'no-cache',
+        Connection: 'keep-alive',
+      },
+    });
+  });
+
   await page.route('**/api/cities/*/distribution-days/**', async (route) => {
     const request = route.request();
     const url = new URL(request.url());

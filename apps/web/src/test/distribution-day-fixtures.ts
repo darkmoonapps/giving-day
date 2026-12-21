@@ -435,6 +435,33 @@ export function createDayFetchMock(
     const url = String(input);
     const method = init?.method ?? 'GET';
 
+    if (method === 'GET' && url.includes('/api/events/distribution-day/')) {
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          const abort = init?.signal;
+          if (abort === undefined) {
+            return;
+          }
+          const onAbort = (): void => {
+            try {
+              controller.close();
+            } catch {
+              // Already closed.
+            }
+          };
+          if (abort.aborted) {
+            onAbort();
+            return;
+          }
+          abort.addEventListener('abort', onAbort, { once: true });
+        },
+      });
+      return new Response(stream, {
+        status: 200,
+        headers: { 'Content-Type': 'text/event-stream' },
+      });
+    }
+
     if (
       method === 'PATCH' &&
       url.includes(`/api/cities/${CITY_A_ID}/distribution-days/${DAY_ID}`) &&
