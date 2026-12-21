@@ -152,11 +152,18 @@ describe('Deliveries HTTP authorization', () => {
     messageTemplate: {
       findMany: vi.fn().mockResolvedValue([]),
     },
+    user: {
+      findUnique: vi.fn().mockResolvedValue({ locale: 'en' }),
+    },
     auditLog: {
       create: vi.fn().mockResolvedValue({}),
     },
     $connect: vi.fn(),
     $disconnect: vi.fn(),
+  };
+
+  const mockPushProvider = {
+    send: vi.fn().mockResolvedValue({ ok: true }),
   };
 
   beforeAll(async () => {
@@ -166,7 +173,7 @@ describe('Deliveries HTTP authorization', () => {
       .overrideProvider(PrismaService)
       .useValue(mockPrisma)
       .overrideProvider(NOTIFICATION_PROVIDER)
-      .useValue({ send: vi.fn().mockResolvedValue({ ok: true }) })
+      .useValue(mockPushProvider)
       .overrideGuard(JwtAuthGuard)
       .useValue({
         canActivate: (context: ExecutionContext): boolean => {
@@ -238,6 +245,12 @@ describe('Deliveries HTTP authorization', () => {
       },
     });
     mockPrisma.deliveryEvent.create.mockResolvedValue({});
+    mockPrisma.notificationLog.findUnique.mockResolvedValue(null);
+    mockPrisma.notificationLog.create.mockResolvedValue({});
+    mockPrisma.pushSubscription.findMany.mockResolvedValue([]);
+    mockPrisma.messageTemplate.findMany.mockResolvedValue([]);
+    mockPrisma.user.findUnique.mockResolvedValue({ locale: 'en' });
+    mockPushProvider.send.mockResolvedValue({ ok: true });
     mockPrisma.$transaction.mockImplementation(
       async (callback: (tx: typeof mockPrisma) => Promise<unknown>) =>
         callback(mockPrisma)
@@ -446,6 +459,20 @@ describe('Deliveries HTTP authorization', () => {
   describe('PATCH /api/cities/:cityId/distribution-days/:dayId/deliveries/:deliveryId', () => {
     it('lets a coordinator assign a volunteer', async () => {
       currentUser = coordinatorA();
+      mockPrisma.pushSubscription.findMany.mockResolvedValue([
+        {
+          id: 'sub-1',
+          userId: VOLUNTEER_B_ID,
+          endpoint: 'https://push.example/fake-endpoint',
+          p256dh: 'fake-p256dh',
+          auth: 'fake-auth',
+          userAgent: 'Mozilla/5.0 GivingDayTest',
+          lastSuccessAt: null,
+          failedCount: 0,
+          disabledAt: null,
+        },
+      ]);
+
       const response = await request(app.getHttpServer())
         .patch(
           `/api/cities/${CITY_A_ID}/distribution-days/${DAY_ID}/deliveries/${DELIVERY_RIVKAH_ID}`
@@ -454,6 +481,67 @@ describe('Deliveries HTTP authorization', () => {
         .expect(200);
 
       expect(response.body.volunteerId).toBe(VOLUNTEER_B_ID);
+      expect(mockPushProvider.send).toHaveBeenCalledOnce();
+      expect(mockPrisma.notificationLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          userId: VOLUNTEER_B_ID,
+          templateKey: 'reassigned',
+          status: 'sent',
+          deliveryId: DELIVERY_RIVKAH_ID,
+          dedupeKey: `reassigned:${DELIVERY_RIVKAH_ID}:${VOLUNTEER_B_ID}`,
+        }),
+      });
+    });
+
+    it('keeps the assignment when the volunteer has no push subscription', async () => {
+      currentUser = coordinatorA();
+      mockPrisma.pushSubscription.findMany.mockResolvedValue([]);
+
+      const response = await request(app.getHttpServer())
+        .patch(
+          `/api/cities/${CITY_A_ID}/distribution-days/${DAY_ID}/deliveries/${DELIVERY_RIVKAH_ID}`
+        )
+        .send({ volunteerId: VOLUNTEER_B_ID })
+        .expect(200);
+
+      expect(response.body.volunteerId).toBe(VOLUNTEER_B_ID);
+      expect(mockPrisma.delivery.updateMany).toHaveBeenCalled();
+      expect(mockPushProvider.send).not.toHaveBeenCalled();
+      expect(mockPrisma.notificationLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          userId: VOLUNTEER_B_ID,
+          templateKey: 'reassigned',
+          status: 'failed',
+          error: 'notifications.no_subscription',
+          dedupeKey: `reassigned:${DELIVERY_RIVKAH_ID}:${VOLUNTEER_B_ID}`,
+        }),
+      });
+    });
+
+    it('does not send a reassigned push when the volunteer is unchanged', async () => {
+      currentUser = coordinatorA();
+      mockPrisma.delivery.findFirst.mockImplementation(
+        async (args?: { include?: unknown }) => {
+          if (args?.include !== undefined) {
+            return assignedRivkah;
+          }
+          return assignedRivkah;
+        }
+      );
+      mockPrisma.dayParticipation.findFirst.mockResolvedValue({
+        volunteerId: VOLUNTEER_A_ID,
+      });
+
+      const response = await request(app.getHttpServer())
+        .patch(
+          `/api/cities/${CITY_A_ID}/distribution-days/${DAY_ID}/deliveries/${DELIVERY_RIVKAH_ID}`
+        )
+        .send({ volunteerId: VOLUNTEER_A_ID })
+        .expect(200);
+
+      expect(response.body.volunteerId).toBe(VOLUNTEER_A_ID);
+      expect(mockPushProvider.send).not.toHaveBeenCalled();
+      expect(mockPrisma.notificationLog.create).not.toHaveBeenCalled();
     });
 
     it('rejects assigning a volunteer who has not confirmed for the day', async () => {
@@ -469,6 +557,7 @@ describe('Deliveries HTTP authorization', () => {
 
       expect(response.body.message).toBe('deliveries.invalid_volunteer');
       expect(mockPrisma.delivery.updateMany).not.toHaveBeenCalled();
+      expect(mockPrisma.notificationLog.create).not.toHaveBeenCalled();
     });
 
     it('lets a coordinator unassign a delivery', async () => {
@@ -497,6 +586,8 @@ describe('Deliveries HTTP authorization', () => {
 
       expect(response.body.volunteerId).toBeNull();
       expect(response.body.status).toBe('unassigned');
+      expect(mockPushProvider.send).not.toHaveBeenCalled();
+      expect(mockPrisma.notificationLog.create).not.toHaveBeenCalled();
     });
 
     it('forbids a volunteer from assigning deliveries', async () => {

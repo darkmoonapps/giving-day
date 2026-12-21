@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import {
@@ -15,6 +16,7 @@ import {
   type CoordinatorDeliveriesResponse,
   type CoordinatorDelivery,
   type DayDeliveriesResponse,
+  type Locale,
   type ReplacementVolunteerCandidate,
   type UpdateDeliveryStatus,
   type VolunteerDeliveriesResponse,
@@ -33,7 +35,9 @@ import {
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { assertCanOnCity } from '../cities/city-access';
 import { confirmedAssignableWhere } from '../common/confirmed-assignable-volunteer';
+import { formatDateOnly } from '../common/time-of-day';
 import { DistributionDayEventsService } from '../events/distribution-day-events.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 const REASSIGNABLE_STATUSES: DeliveryStatus[] = ['unassigned', 'assigned'];
@@ -104,11 +108,14 @@ type DeliveryWithRelations = Prisma.DeliveryGetPayload<{
 
 @Injectable()
 export class DeliveriesService {
+  private readonly logger = new Logger(DeliveriesService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly abilityFactory: AbilityFactory,
     private readonly auditLogs: AuditLogsService,
-    private readonly dayEvents: DistributionDayEventsService
+    private readonly dayEvents: DistributionDayEventsService,
+    private readonly notificationsService: NotificationsService
   ) {}
 
   async prefillFromPermanentMatches(
@@ -301,92 +308,106 @@ export class DeliveriesService {
     const assignedAt = payload.volunteerId === null ? null : new Date();
     const nextStatus = payload.volunteerId === null ? 'unassigned' : 'assigned';
 
-    const updated = await this.prisma.$transaction(async (tx) => {
-      const current = await tx.delivery.findFirst({
-        where: { id: deliveryId, cityId, dayId },
-      });
-      if (current === null) {
-        throw new NotFoundException('deliveries.not_found');
-      }
+    const { row: updated, previousVolunteerId } =
+      await this.prisma.$transaction(async (tx) => {
+        const current = await tx.delivery.findFirst({
+          where: { id: deliveryId, cityId, dayId },
+        });
+        if (current === null) {
+          throw new NotFoundException('deliveries.not_found');
+        }
 
-      if (payload.volunteerId !== null) {
-        await this.requireAssignableVolunteer(
-          tx,
-          cityId,
-          dayId,
-          payload.volunteerId
-        );
-      }
-
-      const result = await tx.delivery.updateMany({
-        where: {
-          id: current.id,
-          cityId,
-          dayId,
-          status: { in: REASSIGNABLE_STATUSES },
-        },
-        data: {
-          volunteerId: payload.volunteerId,
-          status: nextStatus,
-          assignedAt,
-        },
-      });
-
-      if (result.count === 0) {
-        throw new BadRequestException('deliveries.not_reassignable');
-      }
-
-      const row = await tx.delivery.findFirst({
-        where: { id: current.id, cityId, dayId },
-        include: {
-          elder: { select: ELDER_SELECT },
-          volunteer: { select: VOLUNTEER_SELECT },
-        },
-      });
-      if (row === null) {
-        throw new NotFoundException('deliveries.not_found');
-      }
-
-      const at = assignedAt ?? new Date();
-      await tx.deliveryEvent.create({
-        data: {
-          deliveryId: row.id,
-          fromStatus: current.status,
-          toStatus: row.status,
-          fromVolunteerId: current.volunteerId,
-          toVolunteerId: row.volunteerId,
-          actorId: actor.id,
-          at,
-        },
-      });
-
-      await this.auditLogs.record(
-        {
-          cityId,
-          actorId: actor.id,
-          action:
-            payload.volunteerId === null
-              ? 'delivery.unassign'
-              : 'delivery.assign',
-          entity: 'delivery',
-          entityId: row.id,
-          diff: {
+        if (payload.volunteerId !== null) {
+          await this.requireAssignableVolunteer(
+            tx,
+            cityId,
             dayId,
+            payload.volunteerId
+          );
+        }
+
+        const result = await tx.delivery.updateMany({
+          where: {
+            id: current.id,
+            cityId,
+            dayId,
+            status: { in: REASSIGNABLE_STATUSES },
+          },
+          data: {
+            volunteerId: payload.volunteerId,
+            status: nextStatus,
+            assignedAt,
+          },
+        });
+
+        if (result.count === 0) {
+          throw new BadRequestException('deliveries.not_reassignable');
+        }
+
+        const row = await tx.delivery.findFirst({
+          where: { id: current.id, cityId, dayId },
+          include: {
+            elder: { select: ELDER_SELECT },
+            volunteer: { select: VOLUNTEER_SELECT },
+          },
+        });
+        if (row === null) {
+          throw new NotFoundException('deliveries.not_found');
+        }
+
+        const at = assignedAt ?? new Date();
+        await tx.deliveryEvent.create({
+          data: {
+            deliveryId: row.id,
+            fromStatus: current.status,
+            toStatus: row.status,
             fromVolunteerId: current.volunteerId,
             toVolunteerId: row.volunteerId,
+            actorId: actor.id,
+            at,
           },
-          at,
-        },
-        tx
-      );
+        });
 
-      return row;
-    });
+        await this.auditLogs.record(
+          {
+            cityId,
+            actorId: actor.id,
+            action:
+              payload.volunteerId === null
+                ? 'delivery.unassign'
+                : 'delivery.assign',
+            entity: 'delivery',
+            entityId: row.id,
+            diff: {
+              dayId,
+              fromVolunteerId: current.volunteerId,
+              toVolunteerId: row.volunteerId,
+            },
+            at,
+          },
+          tx
+        );
+
+        return {
+          row,
+          previousVolunteerId: current.volunteerId,
+        };
+      });
 
     if (payload.volunteerId === null) {
       this.dayEvents.publish('elder-unassigned', { dayId, cityId });
     } else {
       this.dayEvents.publish('delivery-assigned', { dayId, cityId });
+      if (payload.volunteerId !== previousVolunteerId) {
+        await this.notifyVolunteerOfReassignment({
+          cityId,
+          dayId,
+          deliveryId: updated.id,
+          volunteerId: payload.volunteerId,
+          elderName: updated.elder.fullName,
+          dayDate: day.date,
+        });
+      }
     }
 
     return this.toCoordinatorDelivery(
@@ -395,6 +416,54 @@ export class DeliveriesService {
         ? await this.loadAssignableCandidates(cityId, dayId)
         : []
     );
+  }
+
+  /**
+   * Push the city's `reassigned` template after a successful manual assign.
+   * Failures and missing subscriptions are logged only — they must not undo
+   * the assignment. Dedupe is per delivery+volunteer so a later reassignment
+   * to someone else can still notify.
+   */
+  private async notifyVolunteerOfReassignment(params: {
+    cityId: string;
+    dayId: string;
+    deliveryId: string;
+    volunteerId: string;
+    elderName: string;
+    dayDate: Date;
+  }): Promise<void> {
+    try {
+      const user = await this.prisma.user.findUnique({
+        where: { id: params.volunteerId },
+        select: { locale: true },
+      });
+      const locale: Locale = user?.locale === 'en' ? 'en' : 'he';
+
+      await this.notificationsService.notifyUser({
+        userId: params.volunteerId,
+        cityId: params.cityId,
+        locale,
+        templateKey: 'reassigned',
+        dayId: params.dayId,
+        deliveryId: params.deliveryId,
+        dedupeKey: `reassigned:${params.deliveryId}:${params.volunteerId}`,
+        vars: {
+          date: formatDateOnly(params.dayDate),
+          elderName: params.elderName,
+        },
+        data: {
+          dayId: params.dayId,
+          cityId: params.cityId,
+          deliveryId: params.deliveryId,
+        },
+      });
+    } catch (error: unknown) {
+      this.logger.warn(
+        `Could not send reassigned push for delivery ${params.deliveryId}: ${
+          error instanceof Error ? error.message : 'unknown_error'
+        }`
+      );
+    }
   }
 
   async updateStatus(
