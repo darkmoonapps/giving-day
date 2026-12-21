@@ -1,7 +1,11 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterEach } from 'vitest';
 import { initI18n } from '../i18n';
+
+// Lazy route chunks plus network mocks can exceed the default 1s findBy
+// budget when the full suite runs in parallel.
+configure({ asyncUtilTimeout: 5_000 });
 
 class ResizeObserverMock {
   observe(): void {
