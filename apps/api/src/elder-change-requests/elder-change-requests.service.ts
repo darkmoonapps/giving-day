@@ -79,6 +79,20 @@ type ReviewedChangeRequestStatus = Extract<
   'approved' | 'rejected'
 >;
 
+const REVIEWED_STATUS_LABELS: Record<
+  Locale,
+  Record<ReviewedChangeRequestStatus, string>
+> = {
+  he: {
+    approved: 'אושרה',
+    rejected: 'נדחתה',
+  },
+  en: {
+    approved: 'approved',
+    rejected: 'rejected',
+  },
+};
+
 type CityRow = {
   id: string;
   timezone: string;
@@ -305,7 +319,7 @@ export class ElderChangeRequestsService {
         locale,
         templateKey: 'change_request_reviewed',
         dedupeKey: `change_request_reviewed:${request.id}:${status}`,
-        vars: { status },
+        vars: { status: REVIEWED_STATUS_LABELS[locale][status] },
         data: {
           cityId: request.cityId,
           requestId: request.id,

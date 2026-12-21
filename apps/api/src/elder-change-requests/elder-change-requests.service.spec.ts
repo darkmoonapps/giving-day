@@ -374,7 +374,7 @@ describe('ElderChangeRequestsService', () => {
         locale: 'he',
         templateKey: 'change_request_reviewed',
         dedupeKey: `change_request_reviewed:${CHANGE_REQUEST_A_ID}:approved`,
-        vars: { status: 'approved' },
+        vars: { status: 'אושרה' },
         data: {
           cityId: CITY_A_ID,
           requestId: CHANGE_REQUEST_A_ID,
@@ -410,6 +410,7 @@ describe('ElderChangeRequestsService', () => {
         expect.objectContaining({
           locale: 'en',
           vars: { status: 'approved' },
+          data: expect.objectContaining({ status: 'approved' }),
           dedupeKey: `change_request_reviewed:${CHANGE_REQUEST_A_ID}:approved`,
         })
       );
@@ -572,7 +573,7 @@ describe('ElderChangeRequestsService', () => {
         locale: 'he',
         templateKey: 'change_request_reviewed',
         dedupeKey: `change_request_reviewed:${CHANGE_REQUEST_A_ID}:rejected`,
-        vars: { status: 'rejected' },
+        vars: { status: 'נדחתה' },
         data: {
           cityId: CITY_A_ID,
           requestId: CHANGE_REQUEST_A_ID,
@@ -580,6 +581,34 @@ describe('ElderChangeRequestsService', () => {
           templateKey: 'change_request_reviewed',
         },
       });
+    });
+
+    it('sends change_request_reviewed reject with the requester English locale', async () => {
+      const rejected = fakeChangeRequest({
+        status: 'rejected',
+        reviewedById: COORDINATOR_A_ID,
+        reviewedAt: new Date('2026-10-31T10:00:00.000Z'),
+        requestedBy: {
+          id: VOLUNTEER_A_ID,
+          firstName: 'Yonatan',
+          lastName: 'Bar',
+          locale: 'en',
+        },
+      });
+      mockPrisma.elderChangeRequest.findFirstOrThrow.mockResolvedValue(
+        rejected
+      );
+
+      await service.reject(CITY_A_ID, CHANGE_REQUEST_A_ID, {}, coordinatorA());
+
+      expect(mockNotifications.notifyUser).toHaveBeenCalledWith(
+        expect.objectContaining({
+          locale: 'en',
+          vars: { status: 'rejected' },
+          data: expect.objectContaining({ status: 'rejected' }),
+          dedupeKey: `change_request_reviewed:${CHANGE_REQUEST_A_ID}:rejected`,
+        })
+      );
     });
 
     it('keeps the rejection when the change_request_reviewed push fails', async () => {
