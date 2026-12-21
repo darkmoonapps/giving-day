@@ -3,6 +3,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { AbilityFactory } from '../abilities/ability.factory';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { DistributionDayEventsService } from '../events/distribution-day-events.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   CITY_A_ID,
@@ -141,7 +142,14 @@ describe('DeliveriesService', () => {
       findMany: vi.fn(),
       findUnique: vi.fn(),
     },
+    user: {
+      findUnique: vi.fn(),
+    },
     $transaction: vi.fn(),
+  };
+
+  const mockNotifications = {
+    notifyUser: vi.fn(),
   };
 
   beforeEach(async () => {
@@ -167,10 +175,12 @@ describe('DeliveriesService', () => {
     mockPrisma.dayParticipation.findMany.mockResolvedValue([]);
     mockPrisma.cityMembership.findMany.mockResolvedValue([]);
     mockPrisma.cityMembership.findUnique.mockResolvedValue(null);
+    mockPrisma.user.findUnique.mockResolvedValue({ locale: 'en' });
     mockPrisma.$transaction.mockImplementation(
       async (callback: (tx: typeof mockPrisma) => Promise<unknown>) =>
         callback(mockPrisma)
     );
+    mockNotifications.notifyUser.mockResolvedValue('sent');
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -184,6 +194,10 @@ describe('DeliveriesService', () => {
         {
           provide: DistributionDayEventsService,
           useValue: { publish: vi.fn() },
+        },
+        {
+          provide: NotificationsService,
+          useValue: mockNotifications,
         },
       ],
     }).compile();
@@ -656,6 +670,21 @@ describe('DeliveriesService', () => {
       );
       expect(mockPrisma.delivery.update).not.toHaveBeenCalled();
       expect(mockPrisma.deliveryEvent.create).toHaveBeenCalled();
+      expect(mockNotifications.notifyUser).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId: VOLUNTEER_B_ID,
+          cityId: CITY_A_ID,
+          locale: 'en',
+          templateKey: 'reassigned',
+          dayId: DAY_ID,
+          deliveryId: DELIVERY_RIVKAH_ID,
+          dedupeKey: `reassigned:${DELIVERY_RIVKAH_ID}:${VOLUNTEER_B_ID}`,
+          vars: {
+            date: '2026-11-15',
+            elderName: 'Rivkah Levi',
+          },
+        })
+      );
     });
 
     it('lets a coordinator unassign a delivery onto the needs-a-volunteer list', async () => {
@@ -690,6 +719,107 @@ describe('DeliveriesService', () => {
             dayId: DAY_ID,
             status: 'confirmed',
           }),
+        })
+      );
+      expect(mockNotifications.notifyUser).not.toHaveBeenCalled();
+    });
+
+    it('does not notify when the assigned volunteer did not change', async () => {
+      mockPrisma.delivery.findFirst
+        .mockResolvedValueOnce(assignedRivkah)
+        .mockResolvedValueOnce(assignedRivkah);
+      mockPrisma.dayParticipation.findFirst.mockResolvedValue({
+        volunteerId: VOLUNTEER_A_ID,
+      });
+      mockPrisma.delivery.updateMany.mockResolvedValue({ count: 1 });
+
+      const result = await service.assign(
+        CITY_A_ID,
+        DAY_ID,
+        DELIVERY_RIVKAH_ID,
+        { volunteerId: VOLUNTEER_A_ID },
+        coordinatorA()
+      );
+
+      expect(result.volunteerId).toBe(VOLUNTEER_A_ID);
+      expect(mockNotifications.notifyUser).not.toHaveBeenCalled();
+    });
+
+    it('keeps the assignment when the reassigned push fails', async () => {
+      const reassigned = {
+        ...assignedRivkah,
+        volunteerId: VOLUNTEER_B_ID,
+        volunteer: {
+          id: VOLUNTEER_B_ID,
+          firstName: 'Dana',
+          lastName: 'Levi',
+        },
+      };
+      mockPrisma.delivery.findFirst
+        .mockResolvedValueOnce(assignedRivkah)
+        .mockResolvedValueOnce(reassigned);
+      mockPrisma.dayParticipation.findFirst.mockResolvedValue({
+        volunteerId: VOLUNTEER_B_ID,
+      });
+      mockPrisma.delivery.updateMany.mockResolvedValue({ count: 1 });
+      mockNotifications.notifyUser.mockRejectedValue(
+        new Error('push provider unavailable')
+      );
+
+      const result = await service.assign(
+        CITY_A_ID,
+        DAY_ID,
+        DELIVERY_RIVKAH_ID,
+        { volunteerId: VOLUNTEER_B_ID },
+        coordinatorA()
+      );
+
+      expect(result.volunteerId).toBe(VOLUNTEER_B_ID);
+      expect(mockPrisma.delivery.updateMany).toHaveBeenCalled();
+      expect(mockNotifications.notifyUser).toHaveBeenCalled();
+    });
+
+    it('notifies when assigning an unassigned delivery to a volunteer', async () => {
+      const assigned = {
+        ...unassignedYosef,
+        volunteerId: VOLUNTEER_B_ID,
+        status: 'assigned' as const,
+        assignedAt: new Date('2026-10-29T10:00:00.000Z'),
+        volunteer: {
+          id: VOLUNTEER_B_ID,
+          firstName: 'Dana',
+          lastName: 'Levi',
+        },
+      };
+      mockPrisma.delivery.findFirst
+        .mockResolvedValueOnce(unassignedYosef)
+        .mockResolvedValueOnce(assigned);
+      mockPrisma.dayParticipation.findFirst.mockResolvedValue({
+        volunteerId: VOLUNTEER_B_ID,
+      });
+      mockPrisma.delivery.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.user.findUnique.mockResolvedValue({ locale: 'he' });
+
+      const result = await service.assign(
+        CITY_A_ID,
+        DAY_ID,
+        DELIVERY_YOSEF_ID,
+        { volunteerId: VOLUNTEER_B_ID },
+        coordinatorA()
+      );
+
+      expect(result.volunteerId).toBe(VOLUNTEER_B_ID);
+      expect(mockNotifications.notifyUser).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId: VOLUNTEER_B_ID,
+          locale: 'he',
+          templateKey: 'reassigned',
+          deliveryId: DELIVERY_YOSEF_ID,
+          dedupeKey: `reassigned:${DELIVERY_YOSEF_ID}:${VOLUNTEER_B_ID}`,
+          vars: {
+            date: '2026-11-15',
+            elderName: 'Yosef Abraham',
+          },
         })
       );
     });

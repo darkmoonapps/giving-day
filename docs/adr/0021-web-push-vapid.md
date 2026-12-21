@@ -36,6 +36,10 @@ native APIs). Paid vendors and credit-card accounts are out of scope
   `CitySettings.missingFinalStatusWaitHours` from `pickedAt`, one push per
   volunteer per day for due picked deliveries), deduped by
   `NotificationLog.dedupeKey`.
+- Manual coordinator assign/reassign pushes `reassigned` to the newly
+  assigned volunteer (city template for their locale), deduped by
+  `reassigned:{deliveryId}:{volunteerId}`. Unassign and unchanged
+  volunteer skip the push; push failure does not roll back the assignment.
 - No Firebase, OneSignal, or other paid push product.
 
 ## Consequences
