@@ -59,9 +59,25 @@ Elders never log in.
 - Users with no active membership see a waiting-for-approval screen.
 
 **Sessions:** 15-minute access JWT plus a rotating refresh token in an
-`httpOnly`, `Secure`, `SameSite=Lax` cookie. Refresh TTL is 90 days for
-volunteers and 14 days for coordinators. Removing a membership revokes
-all of that user's sessions.
+`httpOnly` cookie (`path=/`). Refresh TTL is 90 days for volunteers and
+14 days for coordinators. Removing a membership revokes all of that
+user's sessions.
+
+Cookie `SameSite` / `Secure` follow the hosted layout, not a fixed Lax
+default (see `apps/api/src/auth/refresh-token-cookie.ts`):
+
+- **Production** (`NODE_ENV=production`), or whenever `FRONTEND_URL` and
+  `API_URL` are cross-site (different hostname or protocol):
+  `SameSite=None; Secure`. Required so credentialed refresh from the
+  Pages origin reaches the Render API cookie.
+- **Local same-site development** (same hostname and protocol; ports
+  ignored, e.g. `localhost:3000` → `localhost:3001`): `SameSite=Lax`
+  without `Secure`.
+
+Safari may still drop a third-party refresh cookie under ITP until the
+API is same-site with the web app (custom domain or a Pages `/api`
+proxy). Choosing that hosting layout is still open; this ADR only
+records the cookie flags that shipped.
 
 No SMS, WhatsApp, or password login in MVP.
 
@@ -121,7 +137,9 @@ social login; OAuth plus a WhatsApp-shared invite is simpler.
 
 ## Notes
 
-- This is documentation only. No auth code ships in this change.
 - Apple Sign In is later.
 - Refresh-token storage is hashed (`Session.refreshTokenHash`).
 - Optional `birthDate` is a calendar date (`@db.Date`); onboarding accepts `YYYY-MM-DD` and converts it to a UTC DateTime before Prisma.
+- Cross-site `SameSite=None; Secure` refresh cookies shipped in #27; this
+  ADR was updated to match. Same-site hosting (custom domain or Pages
+  `/api` proxy) remains an open product/ops decision.
