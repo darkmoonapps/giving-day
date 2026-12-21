@@ -89,6 +89,7 @@ export function CoordinatorDayDashboardPage(): JSX.Element {
 
   const deliveriesPath = `/cities/${cityId}/days/${dayId}/deliveries`;
   const needsVolunteerPath = `${deliveriesPath}?needsVolunteer=1`;
+  const dayDetailPath = `/cities/${cityId}/days/${dayId}/detail`;
   const responsesPath = `/cities/${cityId}/days/${dayId}/responses`;
   const oneTimeMatchesPath = `/cities/${cityId}/days/${dayId}/one-time-matches`;
 
@@ -223,6 +224,15 @@ export function CoordinatorDayDashboardPage(): JSX.Element {
 
             <Stack gap="xs">
               <AppButton
+                data-testid="dashboard-view-day-detail"
+                onClick={() => {
+                  void navigate(dayDetailPath);
+                }}
+              >
+                {t('view_day_detail')}
+              </AppButton>
+              <AppButton
+                variant="light"
                 data-testid="dashboard-needs-volunteer-link"
                 onClick={() => {
                   void navigate(needsVolunteerPath);

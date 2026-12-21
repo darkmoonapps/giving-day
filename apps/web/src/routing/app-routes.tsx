@@ -3,6 +3,7 @@ import { CitySettingsPage } from '../pages/city-settings-page';
 import { CreateCityPage } from '../pages/create-city-page';
 import { CoordinatorChangeRequestsPage } from '../pages/coordinator-change-requests-page';
 import { CoordinatorDayDashboardPage } from '../pages/coordinator-day-dashboard-page';
+import { CoordinatorDayDetailPage } from '../pages/coordinator-day-detail-page';
 import { CoordinatorDayResponsesPage } from '../pages/coordinator-day-responses-page';
 import { CoordinatorEldersPage } from '../pages/coordinator-elders-page';
 import { CoordinatorMatchesPage } from '../pages/coordinator-matches-page';
@@ -79,6 +80,14 @@ export function AppRoutes(): JSX.Element {
         element={
           <ProtectedRoute>
             <CoordinatorDayDashboardPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/cities/:cityId/days/:dayId/detail"
+        element={
+          <ProtectedRoute>
+            <CoordinatorDayDetailPage />
           </ProtectedRoute>
         }
       />
