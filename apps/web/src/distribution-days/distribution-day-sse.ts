@@ -18,6 +18,9 @@ export interface SubscribeDistributionDayEventsOptions {
   signal?: AbortSignal;
 }
 
+const SSE_FRAME_BOUNDARY = /\r?\n\r?\n/;
+const SSE_LINE_BOUNDARY = /\r?\n/;
+
 function sleep(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal.aborted) {
@@ -40,7 +43,7 @@ function parseSseChunk(
   chunk: string,
   onEvent: (event: DistributionDayLiveEvent) => void
 ): void {
-  const blocks = chunk.split(/\n\n/);
+  const blocks = chunk.split(SSE_FRAME_BOUNDARY);
   for (const block of blocks) {
     if (block.trim().length === 0) {
       continue;
@@ -48,7 +51,7 @@ function parseSseChunk(
 
     let eventType = 'message';
     const dataLines: string[] = [];
-    for (const rawLine of block.split(/\n/)) {
+    for (const rawLine of block.split(SSE_LINE_BOUNDARY)) {
       const line = rawLine.replace(/\r$/, '');
       if (line.startsWith('event:')) {
         eventType = line.slice('event:'.length).trim();
@@ -100,7 +103,7 @@ async function readEventStream(
         break;
       }
       buffer += decoder.decode(value, { stream: true });
-      const parts = buffer.split(/\n\n/);
+      const parts = buffer.split(SSE_FRAME_BOUNDARY);
       buffer = parts.pop() ?? '';
       for (const part of parts) {
         parseSseChunk(`${part}\n\n`, onEvent);
@@ -109,6 +112,26 @@ async function readEventStream(
   } finally {
     reader.releaseLock();
   }
+}
+
+function isTerminalSseStatus(status: number): boolean {
+  return status === 403 || status === 404;
+}
+
+async function fetchSseResponse(
+  dayId: string,
+  accessToken: string,
+  signal: AbortSignal
+): Promise<Response> {
+  return fetch(resolveApiUrl(`/api/events/distribution-day/${dayId}`), {
+    method: 'GET',
+    headers: {
+      Accept: 'text/event-stream',
+      Authorization: `Bearer ${accessToken}`,
+    },
+    credentials: 'include',
+    signal,
+  });
 }
 
 /**
@@ -143,25 +166,24 @@ export async function subscribeDistributionDayEvents(
         throw new Error('Missing access token for SSE');
       }
 
-      const response = await fetch(
-        resolveApiUrl(`/api/events/distribution-day/${options.dayId}`),
-        {
-          method: 'GET',
-          headers: {
-            Accept: 'text/event-stream',
-            Authorization: `Bearer ${accessToken}`,
-          },
-          credentials: 'include',
-          signal,
-        }
-      );
+      let response = await fetchSseResponse(options.dayId, accessToken, signal);
 
+      // Cap immediate 401 refresh retries to once per connection attempt so a
+      // repeated 401 cannot spin in a tight infinite loop.
       if (response.status === 401) {
         const refreshed = await refreshAccessTokenFromCookie();
         if (refreshed === null) {
           throw new Error('SSE unauthorized');
         }
-        continue;
+        response = await fetchSseResponse(options.dayId, refreshed, signal);
+        if (response.status === 401) {
+          throw new Error('SSE unauthorized');
+        }
+      }
+
+      if (isTerminalSseStatus(response.status)) {
+        options.onDisconnect?.();
+        return;
       }
 
       if (!response.ok) {
@@ -181,6 +203,14 @@ export async function subscribeDistributionDayEvents(
       }
       options.onDisconnect?.();
       if (error instanceof DOMException && error.name === 'AbortError') {
+        return;
+      }
+      if (
+        error instanceof Error &&
+        (error.message === 'SSE unauthorized' ||
+          error.message === 'Missing access token for SSE')
+      ) {
+        // Auth failure after the capped refresh — stop reconnecting.
         return;
       }
     }

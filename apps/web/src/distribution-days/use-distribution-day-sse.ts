@@ -23,6 +23,9 @@ export function useDistributionDaySse(
       return;
     }
 
+    // Reset immediately when switching days so the UI does not stay on `live`.
+    setState('connecting');
+
     const controller = new AbortController();
     let cancelled = false;
 

@@ -182,5 +182,13 @@ describe('Distribution day SSE authorization', () => {
         .get(`/api/events/distribution-day/${DAY_ID}`)
         .expect(404);
     });
+
+    it('returns 400 for a non-UUID dayId without querying Prisma', async () => {
+      currentUser = coordinatorA();
+      await request(app.getHttpServer())
+        .get('/api/events/distribution-day/not-a-uuid')
+        .expect(400);
+      expect(mockPrisma.distributionDay.findFirst).not.toHaveBeenCalled();
+    });
   });
 });
