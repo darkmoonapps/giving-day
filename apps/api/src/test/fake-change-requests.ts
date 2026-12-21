@@ -22,11 +22,11 @@ export function fakeChangeRequestChanges(): Prisma.JsonObject {
 export function fakeChangeRequest(
   overrides: Partial<ElderChangeRequest> & {
     elder?: Elder & { contacts: ElderContact[] };
-    requestedBy?: Pick<User, 'id' | 'firstName' | 'lastName'>;
+    requestedBy?: Pick<User, 'id' | 'firstName' | 'lastName' | 'locale'>;
   } = {}
 ): ElderChangeRequest & {
   elder: Elder & { contacts: ElderContact[] };
-  requestedBy: Pick<User, 'id' | 'firstName' | 'lastName'>;
+  requestedBy: Pick<User, 'id' | 'firstName' | 'lastName' | 'locale'>;
 } {
   const { elder, requestedBy, ...requestOverrides } = overrides;
   const elderId = requestOverrides.elderId ?? ELDER_A_ID;
@@ -51,6 +51,7 @@ export function fakeChangeRequest(
       id: requestedById,
       firstName: 'Yonatan',
       lastName: 'Bar',
+      locale: 'he',
     },
   };
 }
