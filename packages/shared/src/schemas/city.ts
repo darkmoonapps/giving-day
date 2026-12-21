@@ -203,6 +203,31 @@ export const cityPendingMembershipsResponseSchema = z.object({
 });
 
 export const VOLUNTEER_SEARCH_MAX_LENGTH = 100;
+export const HOME_AREA_MAX_LENGTH = 100;
+export const COORDINATOR_NOTES_MAX_LENGTH = 2000;
+
+function emptyStringToNull(value: unknown): unknown {
+  if (typeof value === 'string' && value.trim().length === 0) {
+    return null;
+  }
+  return value;
+}
+
+const optionalNullableHomeAreaSchema = z.preprocess(
+  emptyStringToNull,
+  z.string().trim().min(1).max(HOME_AREA_MAX_LENGTH).nullable().optional()
+);
+
+const optionalNullableCoordinatorNotesSchema = z.preprocess(
+  emptyStringToNull,
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(COORDINATOR_NOTES_MAX_LENGTH)
+    .nullable()
+    .optional()
+);
 
 export const volunteerDayResponseStatusSchema = z.enum([
   'confirmed',
@@ -234,8 +259,20 @@ export const listCityVolunteersQuerySchema = z
     }
   });
 
+export const updateCityVolunteerProfileSchema = z
+  .object({
+    homeArea: optionalNullableHomeAreaSchema,
+    coordinatorNotes: optionalNullableCoordinatorNotesSchema,
+  })
+  .refine(
+    (value) =>
+      value.homeArea !== undefined || value.coordinatorNotes !== undefined,
+    { message: 'cities.volunteer_profile_empty' }
+  );
+
 export const cityVolunteerListItemSchema = cityMembershipRecordSchema.extend({
   homeArea: z.string().nullable(),
+  coordinatorNotes: z.string().nullable(),
   dayResponseStatus: volunteerDayResponseStatusSchema.nullable(),
   cancelReason: z.string().nullable(),
 });
@@ -279,6 +316,9 @@ export type VolunteerDayResponseStatus = z.infer<
 >;
 export type ListCityVolunteersQuery = z.infer<
   typeof listCityVolunteersQuerySchema
+>;
+export type UpdateCityVolunteerProfile = z.infer<
+  typeof updateCityVolunteerProfileSchema
 >;
 export type CityVolunteerListItem = z.infer<typeof cityVolunteerListItemSchema>;
 export type CityVolunteersResponse = z.infer<

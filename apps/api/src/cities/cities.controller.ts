@@ -34,6 +34,7 @@ import type {
   CityMembershipRecord,
   CityPendingMembershipsResponse,
   CitySettings,
+  CityVolunteerListItem,
   CityVolunteersResponse,
   ListCityVolunteersQuery,
   VolunteerDayResponseStatus,
@@ -61,7 +62,11 @@ import {
   CityPendingMembershipsResponseDto,
 } from './dto/membership-response.dto';
 import { UpdateCitySettingsDto } from './dto/update-city-settings.dto';
-import { CityVolunteersResponseDto } from './dto/volunteer-list-response.dto';
+import { UpdateVolunteerProfileDto } from './dto/update-volunteer-profile.dto';
+import {
+  CityVolunteerListItemDto,
+  CityVolunteersResponseDto,
+} from './dto/volunteer-list-response.dto';
 
 enum VolunteerMembershipStatusQuery {
   pending = 'pending',
@@ -270,6 +275,87 @@ export class CitiesController {
       ...(dayResponse !== undefined ? { dayResponse } : {}),
     };
     return this.citiesService.listVolunteers(cityId, query, user);
+  }
+
+  @Patch(':cityId/volunteers/:membershipId')
+  @RequireAbilities({ action: 'update', subject: 'CityMembership' })
+  @ApiBody({ type: UpdateVolunteerProfileDto })
+  @ApiOperation({
+    operationId: 'updateCityVolunteerProfile',
+    summary:
+      'Update a volunteer home area (neighborhood only) and coordinator notes',
+  })
+  @ApiParam({ name: 'cityId', type: String, format: 'uuid' })
+  @ApiParam({ name: 'membershipId', type: String, format: 'uuid' })
+  @ApiOkResponse({ type: CityVolunteerListItemDto })
+  async updateVolunteerProfile(
+    @Param('cityId', ParseUUIDPipe) cityId: string,
+    @Param('membershipId', ParseUUIDPipe) membershipId: string,
+    @Body() dto: UpdateVolunteerProfileDto,
+    @CurrentUser() user: UserWithMemberships
+  ): Promise<CityVolunteerListItem> {
+    return this.citiesService.updateVolunteerProfile(
+      cityId,
+      membershipId,
+      dto,
+      user
+    );
+  }
+
+  @Post(':cityId/volunteers/:membershipId/pause')
+  @HttpCode(HttpStatus.OK)
+  @RequireAbilities({ action: 'update', subject: 'CityMembership' })
+  @ApiOperation({
+    operationId: 'pauseCityVolunteer',
+    summary:
+      'Pause an active volunteer membership (drops out of assignment pools)',
+  })
+  @ApiParam({ name: 'cityId', type: String, format: 'uuid' })
+  @ApiParam({ name: 'membershipId', type: String, format: 'uuid' })
+  @ApiOkResponse({ type: CityVolunteerListItemDto })
+  async pauseVolunteer(
+    @Param('cityId', ParseUUIDPipe) cityId: string,
+    @Param('membershipId', ParseUUIDPipe) membershipId: string,
+    @CurrentUser() user: UserWithMemberships
+  ): Promise<CityVolunteerListItem> {
+    return this.citiesService.pauseVolunteer(cityId, membershipId, user);
+  }
+
+  @Post(':cityId/volunteers/:membershipId/reactivate')
+  @HttpCode(HttpStatus.OK)
+  @RequireAbilities({ action: 'update', subject: 'CityMembership' })
+  @ApiOperation({
+    operationId: 'reactivateCityVolunteer',
+    summary: 'Reactivate a paused volunteer membership',
+  })
+  @ApiParam({ name: 'cityId', type: String, format: 'uuid' })
+  @ApiParam({ name: 'membershipId', type: String, format: 'uuid' })
+  @ApiOkResponse({ type: CityVolunteerListItemDto })
+  async reactivateVolunteer(
+    @Param('cityId', ParseUUIDPipe) cityId: string,
+    @Param('membershipId', ParseUUIDPipe) membershipId: string,
+    @CurrentUser() user: UserWithMemberships
+  ): Promise<CityVolunteerListItem> {
+    return this.citiesService.reactivateVolunteer(cityId, membershipId, user);
+  }
+
+  @Post(':cityId/volunteers/:membershipId/remove')
+  @HttpCode(HttpStatus.OK)
+  @RequireAbilities({ action: 'delete', subject: 'CityMembership' })
+  @ApiOperation({
+    operationId: 'removeCityVolunteer',
+    summary:
+      'Remove an active or paused volunteer membership and revoke their sessions',
+  })
+  @ApiParam({ name: 'cityId', type: String, format: 'uuid' })
+  @ApiParam({ name: 'membershipId', type: String, format: 'uuid' })
+  @ApiOkResponse({ type: CityVolunteerListItemDto })
+  async removeVolunteer(
+    @Param('cityId', ParseUUIDPipe) cityId: string,
+    @Param('membershipId', ParseUUIDPipe) membershipId: string,
+    @CurrentUser() user: UserWithMemberships
+  ): Promise<CityVolunteerListItem> {
+    return this.citiesService.removeVolunteer(cityId, membershipId, user);
   }
 
   @Get(':cityId/memberships/pending')

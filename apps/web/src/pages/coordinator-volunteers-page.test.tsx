@@ -155,4 +155,68 @@ describe('CoordinatorVolunteersPage', () => {
 
     expect(await screen.findByTestId('home-page')).toBeInTheDocument();
   });
+
+  it('edits home area and pauses a volunteer from the profile drawer', async () => {
+    const fetchMock = vi.fn(createVolunteerListFetchMock());
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+
+    renderApp(`/cities/${CITY_A_ID}/volunteers`);
+    await screen.findByTestId(`volunteer-row-${MEMBERSHIP_YONATAN_ID}`);
+
+    await user.click(
+      screen.getByTestId(`manage-volunteer-${MEMBERSHIP_YONATAN_ID}`)
+    );
+
+    expect(
+      await screen.findByTestId('volunteer-profile-drawer')
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('volunteer-home-area')).toHaveValue('North');
+    expect(screen.getByTestId('volunteer-coordinator-notes')).toHaveValue(
+      'Prefers morning pickups'
+    );
+
+    await user.clear(screen.getByTestId('volunteer-home-area'));
+    await user.type(screen.getByTestId('volunteer-home-area'), 'Neve Erez');
+    await user.click(screen.getByTestId('save-volunteer-profile'));
+
+    await waitFor(() => {
+      expect(
+        fetchMock.mock.calls.some(
+          (call) =>
+            String(call[0]).includes(`/volunteers/${MEMBERSHIP_YONATAN_ID}`) &&
+            (call[1]?.method ?? 'GET').toUpperCase() === 'PATCH'
+        )
+      ).toBe(true);
+    });
+
+    await waitFor(() => {
+      const yonatan = screen.getByTestId(
+        `volunteer-row-${MEMBERSHIP_YONATAN_ID}`
+      );
+      expect(within(yonatan).getByText('Neve Erez')).toBeInTheDocument();
+    });
+
+    await user.click(
+      screen.getByTestId(`pause-volunteer-${MEMBERSHIP_YONATAN_ID}`)
+    );
+    await user.click(
+      screen.getByTestId(`confirm-pause-volunteer-${MEMBERSHIP_YONATAN_ID}`)
+    );
+
+    await waitFor(() => {
+      expect(
+        fetchMock.mock.calls.some((call) =>
+          String(call[0]).includes(`/volunteers/${MEMBERSHIP_YONATAN_ID}/pause`)
+        )
+      ).toBe(true);
+    });
+
+    await waitFor(() => {
+      const yonatan = screen.getByTestId(
+        `volunteer-row-${MEMBERSHIP_YONATAN_ID}`
+      );
+      expect(within(yonatan).getByText('מושהה')).toBeInTheDocument();
+    });
+  }, 15_000);
 });

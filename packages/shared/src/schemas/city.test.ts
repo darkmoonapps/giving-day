@@ -18,6 +18,7 @@ import {
   redeemJoinLinkResponseSchema,
   timeOfDaySchema,
   updateCitySettingsSchema,
+  updateCityVolunteerProfileSchema,
 } from './city';
 
 describe('city schemas', () => {
@@ -331,6 +332,7 @@ describe('city schemas', () => {
       createdAt: '2026-10-01T09:00:00.000Z',
       approvedAt: '2026-10-01T09:00:00.000Z',
       homeArea: 'North',
+      coordinatorNotes: 'Prefers morning pickups',
       dayResponseStatus: 'confirmed' as const,
       cancelReason: null,
     };
@@ -339,5 +341,27 @@ describe('city schemas', () => {
     expect(
       cityVolunteersResponseSchema.parse({ volunteers: [volunteer] })
     ).toEqual({ volunteers: [volunteer] });
+  });
+
+  it('accepts volunteer profile updates and clears blank strings', () => {
+    expect(
+      updateCityVolunteerProfileSchema.parse({
+        homeArea: '  Neve Erez  ',
+        coordinatorNotes: '  Prefers morning pickups  ',
+      })
+    ).toEqual({
+      homeArea: 'Neve Erez',
+      coordinatorNotes: 'Prefers morning pickups',
+    });
+    expect(
+      updateCityVolunteerProfileSchema.parse({
+        homeArea: '   ',
+        coordinatorNotes: '',
+      })
+    ).toEqual({
+      homeArea: null,
+      coordinatorNotes: null,
+    });
+    expect(updateCityVolunteerProfileSchema.safeParse({}).success).toBe(false);
   });
 });

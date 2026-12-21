@@ -1,5 +1,8 @@
 import { Group, NativeSelect, Stack, Table, TextInput } from '@mantine/core';
-import { getActiveCoordinatorCities } from '@giving-day/shared';
+import {
+  getActiveCoordinatorCities,
+  type CityVolunteerListItem,
+} from '@giving-day/shared';
 import {
   AppAlert,
   AppButton,
@@ -22,6 +25,7 @@ import {
 import { useDebouncedValue } from '../hooks/use-debounced-value';
 import { useLanguage } from '../i18n/use-language';
 import { AppChrome } from '../layout/app-chrome';
+import { VolunteerProfileDrawer } from '../volunteers/volunteer-profile-drawer';
 import {
   EMPTY_VOLUNTEER_LIST_FILTERS,
   hasActiveVolunteerFilters,
@@ -61,6 +65,8 @@ export function CoordinatorVolunteersPage(): JSX.Element {
   const [filters, setFilters] = useState<VolunteerListFilters>(
     EMPTY_VOLUNTEER_LIST_FILTERS
   );
+  const [selectedVolunteer, setSelectedVolunteer] =
+    useState<CityVolunteerListItem | null>(null);
   const debouncedSearch = useDebouncedValue(
     filters.search.trim(),
     SEARCH_DEBOUNCE_MS
@@ -93,6 +99,13 @@ export function CoordinatorVolunteersPage(): JSX.Element {
   const failed = !allowed || volunteersQuery.isError;
   const filtersActive = hasActiveVolunteerFilters(filters);
   const showDayResponse = filters.dayId.length > 0;
+  const selectedFromList =
+    selectedVolunteer === null
+      ? null
+      : (volunteers.find(
+          (volunteer) =>
+            volunteer.membershipId === selectedVolunteer.membershipId
+        ) ?? selectedVolunteer);
 
   const updateFilter = <K extends keyof VolunteerListFilters>(
     key: K,
@@ -258,6 +271,7 @@ export function CoordinatorVolunteersPage(): JSX.Element {
                       {showDayResponse ? (
                         <Table.Th>{t('reason_column')}</Table.Th>
                       ) : null}
+                      <Table.Th>{t('actions_column')}</Table.Th>
                     </Table.Tr>
                   </Table.Thead>
                   <Table.Tbody>
@@ -300,12 +314,38 @@ export function CoordinatorVolunteersPage(): JSX.Element {
                             {volunteer.cancelReason ?? t('no_reason')}
                           </Table.Td>
                         ) : null}
+                        <Table.Td>
+                          <AppButton
+                            size="xs"
+                            variant="light"
+                            data-testid={`manage-volunteer-${volunteer.membershipId}`}
+                            onClick={() => {
+                              setSelectedVolunteer(volunteer);
+                            }}
+                          >
+                            {t('manage_volunteer')}
+                          </AppButton>
+                        </Table.Td>
                       </Table.Tr>
                     ))}
                   </Table.Tbody>
                 </Table>
               </Table.ScrollContainer>
             )}
+
+            {validId ? (
+              <VolunteerProfileDrawer
+                cityId={cityId}
+                volunteer={selectedFromList}
+                opened={selectedVolunteer !== null}
+                onClose={() => {
+                  setSelectedVolunteer(null);
+                }}
+                onChanged={async () => {
+                  await volunteersQuery.refetch();
+                }}
+              />
+            ) : null}
           </>
         )}
       </Stack>

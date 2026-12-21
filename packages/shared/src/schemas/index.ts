@@ -49,7 +49,10 @@ export {
   redeemedCityMembershipSchema,
   timeOfDaySchema,
   updateCitySettingsSchema,
+  updateCityVolunteerProfileSchema,
   volunteerDayResponseStatusSchema,
+  COORDINATOR_NOTES_MAX_LENGTH,
+  HOME_AREA_MAX_LENGTH,
   VOLUNTEER_SEARCH_MAX_LENGTH,
   type AddCityCoordinator,
   type CityCoordinator,
@@ -73,6 +76,7 @@ export {
   type RedeemJoinLinkResult,
   type RedeemedCityMembership,
   type UpdateCitySettings,
+  type UpdateCityVolunteerProfile,
   type VolunteerDayResponseStatus,
 } from './city';
 export {

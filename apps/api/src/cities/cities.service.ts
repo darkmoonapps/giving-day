@@ -27,6 +27,7 @@ import {
   joinLinkPreviewSchema,
   listCityVolunteersQuerySchema,
   redeemJoinLinkResponseSchema,
+  updateCityVolunteerProfileSchema,
   type City as CityDto,
   type CityCoordinator,
   type CityCoordinatorsResponse,
@@ -40,6 +41,7 @@ import {
   type JoinLinkPreview,
   type ListCityVolunteersQuery,
   type RedeemJoinLinkResponse,
+  type UpdateCityVolunteerProfile,
   type VolunteerDayResponseStatus,
 } from '@giving-day/shared';
 import {
@@ -64,6 +66,7 @@ import { assertCanOnCity } from './city-access';
 import type { AddCoordinatorDto } from './dto/add-coordinator.dto';
 import type { CreateCityDto } from './dto/create-city.dto';
 import type { UpdateCitySettingsDto } from './dto/update-city-settings.dto';
+import type { UpdateVolunteerProfileDto } from './dto/update-volunteer-profile.dto';
 import { generateJoinToken, hashJoinToken, joinLinkUrl } from './join-token';
 
 type MembershipUserFields = Pick<
@@ -737,6 +740,157 @@ export class CitiesService {
     return this.toMembershipRecordDto(saved);
   }
 
+  async updateVolunteerProfile(
+    cityId: string,
+    membershipId: string,
+    dto: UpdateVolunteerProfileDto,
+    actor: UserWithMemberships
+  ): Promise<CityVolunteerListItem> {
+    const ability = this.abilityFactory.createForUser(actor);
+    assertCanOnCity(ability, 'update', 'CityMembership', cityId);
+    await this.requireCity(cityId);
+
+    const parsed = this.parseVolunteerProfileOrThrow(dto);
+    const membership = await this.requireVolunteerMembership(
+      cityId,
+      membershipId,
+      { allowStatuses: ['pending', 'active', 'paused'] }
+    );
+
+    const data: Prisma.CityMembershipUpdateInput = {};
+    const changedFields: string[] = [];
+
+    if (parsed.homeArea !== undefined) {
+      data.homeArea = parsed.homeArea;
+      if (parsed.homeArea !== membership.homeArea) {
+        changedFields.push('homeArea');
+      }
+    }
+    if (parsed.coordinatorNotes !== undefined) {
+      data.coordinatorNotes = parsed.coordinatorNotes;
+      if (parsed.coordinatorNotes !== membership.coordinatorNotes) {
+        changedFields.push('coordinatorNotes');
+      }
+    }
+
+    if (changedFields.length === 0) {
+      return this.toVolunteerListItemDto(membership, null, null);
+    }
+
+    const saved = await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.cityMembership.update({
+        where: { id: membership.id },
+        data,
+        include: {
+          user: { select: MEMBERSHIP_USER_SELECT },
+        },
+      });
+
+      await this.auditLogs.record(
+        {
+          cityId,
+          actorId: actor.id,
+          action: 'membership.update',
+          entity: 'membership',
+          entityId: updated.id,
+          diff: {
+            userId: updated.userId,
+            changedFields: changedFields.join(','),
+            ...(changedFields.includes('homeArea')
+              ? { homeArea: 'changed' }
+              : {}),
+            ...(changedFields.includes('coordinatorNotes')
+              ? { coordinatorNotes: 'changed' }
+              : {}),
+          },
+        },
+        tx
+      );
+
+      return updated;
+    });
+
+    return this.toVolunteerListItemDto(saved, null, null);
+  }
+
+  async pauseVolunteer(
+    cityId: string,
+    membershipId: string,
+    actor: UserWithMemberships
+  ): Promise<CityVolunteerListItem> {
+    return this.setVolunteerStatus(
+      cityId,
+      membershipId,
+      actor,
+      'paused',
+      'membership.pause',
+      ['active']
+    );
+  }
+
+  async reactivateVolunteer(
+    cityId: string,
+    membershipId: string,
+    actor: UserWithMemberships
+  ): Promise<CityVolunteerListItem> {
+    return this.setVolunteerStatus(
+      cityId,
+      membershipId,
+      actor,
+      'active',
+      'membership.reactivate',
+      ['paused']
+    );
+  }
+
+  async removeVolunteer(
+    cityId: string,
+    membershipId: string,
+    actor: UserWithMemberships
+  ): Promise<CityVolunteerListItem> {
+    const ability = this.abilityFactory.createForUser(actor);
+    assertCanOnCity(ability, 'delete', 'CityMembership', cityId);
+    await this.requireCity(cityId);
+
+    const membership = await this.requireVolunteerMembership(
+      cityId,
+      membershipId,
+      { allowStatuses: ['active', 'paused'] }
+    );
+
+    const saved = await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.cityMembership.update({
+        where: { id: membership.id },
+        data: { status: 'removed' },
+        include: {
+          user: { select: MEMBERSHIP_USER_SELECT },
+        },
+      });
+
+      await this.auditLogs.record(
+        {
+          cityId,
+          actorId: actor.id,
+          action: 'membership.remove',
+          entity: 'membership',
+          entityId: updated.id,
+          diff: {
+            userId: updated.userId,
+            fromStatus: membership.status,
+            toStatus: 'removed',
+          },
+        },
+        tx
+      );
+
+      return updated;
+    });
+
+    await this.authService.revokeAllUserSessions(membership.userId);
+
+    return this.toVolunteerListItemDto(saved, null, null);
+  }
+
   async listCoordinators(
     cityId: string,
     actor: UserWithMemberships
@@ -985,6 +1139,99 @@ export class CitiesService {
     return membership;
   }
 
+  private async requireVolunteerMembership(
+    cityId: string,
+    membershipId: string,
+    options: {
+      allowStatuses: Array<'pending' | 'active' | 'paused' | 'removed'>;
+    }
+  ): Promise<MembershipWithUser> {
+    const membership = await this.prisma.cityMembership.findFirst({
+      where: { id: membershipId, cityId },
+      include: {
+        user: { select: MEMBERSHIP_USER_SELECT },
+      },
+    });
+
+    if (
+      !membership ||
+      membership.user.archivedAt ||
+      membership.role !== 'volunteer'
+    ) {
+      throw new NotFoundException('cities.not_found');
+    }
+
+    if (!options.allowStatuses.includes(membership.status)) {
+      if (membership.status === 'removed') {
+        throw new NotFoundException('cities.not_found');
+      }
+      throw new BadRequestException('cities.membership_invalid_status');
+    }
+
+    return membership;
+  }
+
+  private async setVolunteerStatus(
+    cityId: string,
+    membershipId: string,
+    actor: UserWithMemberships,
+    toStatus: 'active' | 'paused',
+    action: 'membership.pause' | 'membership.reactivate',
+    allowStatuses: Array<'active' | 'paused'>
+  ): Promise<CityVolunteerListItem> {
+    const ability = this.abilityFactory.createForUser(actor);
+    assertCanOnCity(ability, 'update', 'CityMembership', cityId);
+    await this.requireCity(cityId);
+
+    const membership = await this.requireVolunteerMembership(
+      cityId,
+      membershipId,
+      { allowStatuses }
+    );
+
+    const saved = await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.cityMembership.update({
+        where: { id: membership.id },
+        data: { status: toStatus },
+        include: {
+          user: { select: MEMBERSHIP_USER_SELECT },
+        },
+      });
+
+      await this.auditLogs.record(
+        {
+          cityId,
+          actorId: actor.id,
+          action,
+          entity: 'membership',
+          entityId: updated.id,
+          diff: {
+            userId: updated.userId,
+            fromStatus: membership.status,
+            toStatus,
+          },
+        },
+        tx
+      );
+
+      return updated;
+    });
+
+    return this.toVolunteerListItemDto(saved, null, null);
+  }
+
+  private parseVolunteerProfileOrThrow(
+    dto: UpdateVolunteerProfileDto
+  ): UpdateCityVolunteerProfile {
+    const parsed = updateCityVolunteerProfileSchema.safeParse(dto);
+    if (!parsed.success) {
+      throw new BadRequestException(
+        parsed.error.issues[0]?.message ?? 'cities.invalid_volunteer_profile'
+      );
+    }
+    return parsed.data;
+  }
+
   private isInviteRedeemable(invite: CityInvite | null): invite is CityInvite {
     if (!invite || invite.revokedAt) {
       return false;
@@ -1090,6 +1337,7 @@ export class CitiesService {
     return cityVolunteerListItemSchema.parse({
       ...this.toMembershipRecordDto(membership),
       homeArea: membership.homeArea,
+      coordinatorNotes: membership.coordinatorNotes,
       dayResponseStatus,
       cancelReason,
     });

@@ -31,6 +31,7 @@ export const volunteerYonatan: CityVolunteerListItem = {
   createdAt: '2026-10-01T09:00:00.000Z',
   approvedAt: '2026-10-01T09:00:00.000Z',
   homeArea: 'North',
+  coordinatorNotes: 'Prefers morning pickups',
   dayResponseStatus: null,
   cancelReason: null,
 };
@@ -47,6 +48,7 @@ export const volunteerDana: CityVolunteerListItem = {
   createdAt: '2026-10-02T09:00:00.000Z',
   approvedAt: '2026-10-02T09:00:00.000Z',
   homeArea: 'South',
+  coordinatorNotes: null,
   dayResponseStatus: null,
   cancelReason: null,
 };
@@ -63,6 +65,7 @@ export const volunteerTamarPending: CityVolunteerListItem = {
   createdAt: '2026-10-28T09:00:00.000Z',
   approvedAt: null,
   homeArea: null,
+  coordinatorNotes: null,
   dayResponseStatus: null,
   cancelReason: null,
 };
@@ -70,10 +73,17 @@ export const volunteerTamarPending: CityVolunteerListItem = {
 export interface VolunteerListFetchStub extends AuthFetchStub {
   volunteers?: CityVolunteerListItem[];
   listStatus?: number;
+  profileStatus?: number;
 }
 
 function isVolunteersUrl(url: string): boolean {
   return /\/api\/cities\/[^/]+\/volunteers(?:\?|$)/.test(url);
+}
+
+function isVolunteerMembershipUrl(url: string): boolean {
+  return /\/api\/cities\/[^/]+\/volunteers\/[^/]+(?:\/(?:pause|reactivate|remove))?$/.test(
+    url
+  );
 }
 
 function matchesFilters(
@@ -183,6 +193,69 @@ export function createVolunteerListFetchMock(
         .filter((volunteer) => matchesFilters(volunteer, params));
 
       return mockJsonResponse({ volunteers: filtered });
+    }
+
+    if (isVolunteerMembershipUrl(url)) {
+      if (options.profileStatus !== undefined && options.profileStatus >= 400) {
+        return mockEmptyResponse(options.profileStatus);
+      }
+
+      const membershipId = url.split('/volunteers/')[1]?.split('/')[0] ?? '';
+      const index = volunteers.findIndex(
+        (volunteer) => volunteer.membershipId === membershipId
+      );
+      if (index < 0) {
+        return mockEmptyResponse(404);
+      }
+
+      const current = volunteers[index];
+      if (current === undefined) {
+        return mockEmptyResponse(404);
+      }
+
+      if (method === 'PATCH') {
+        const body =
+          typeof init?.body === 'string'
+            ? (JSON.parse(init.body) as {
+                homeArea?: string | null;
+                coordinatorNotes?: string | null;
+              })
+            : {};
+        const updated: CityVolunteerListItem = {
+          ...current,
+          homeArea:
+            body.homeArea === undefined ? current.homeArea : body.homeArea,
+          coordinatorNotes:
+            body.coordinatorNotes === undefined
+              ? current.coordinatorNotes
+              : body.coordinatorNotes,
+        };
+        volunteers[index] = updated;
+        return mockJsonResponse(updated);
+      }
+
+      if (method === 'POST' && url.endsWith('/pause')) {
+        const updated: CityVolunteerListItem = {
+          ...current,
+          status: 'paused',
+        };
+        volunteers[index] = updated;
+        return mockJsonResponse(updated);
+      }
+
+      if (method === 'POST' && url.endsWith('/reactivate')) {
+        const updated: CityVolunteerListItem = {
+          ...current,
+          status: 'active',
+        };
+        volunteers[index] = updated;
+        return mockJsonResponse(updated);
+      }
+
+      if (method === 'POST' && url.endsWith('/remove')) {
+        volunteers.splice(index, 1);
+        return mockJsonResponse({ ...current, status: 'removed' });
+      }
     }
 
     if (

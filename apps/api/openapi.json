@@ -556,6 +556,200 @@
         ]
       }
     },
+    "/api/cities/{cityId}/volunteers/{membershipId}": {
+      "patch": {
+        "operationId": "updateCityVolunteerProfile",
+        "parameters": [
+          {
+            "name": "membershipId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "cityId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateVolunteerProfileDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CityVolunteerListItemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update a volunteer home area (neighborhood only) and coordinator notes",
+        "tags": [
+          "cities"
+        ]
+      }
+    },
+    "/api/cities/{cityId}/volunteers/{membershipId}/pause": {
+      "post": {
+        "operationId": "pauseCityVolunteer",
+        "parameters": [
+          {
+            "name": "membershipId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "cityId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CityVolunteerListItemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Pause an active volunteer membership (drops out of assignment pools)",
+        "tags": [
+          "cities"
+        ]
+      }
+    },
+    "/api/cities/{cityId}/volunteers/{membershipId}/reactivate": {
+      "post": {
+        "operationId": "reactivateCityVolunteer",
+        "parameters": [
+          {
+            "name": "membershipId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "cityId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CityVolunteerListItemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reactivate a paused volunteer membership",
+        "tags": [
+          "cities"
+        ]
+      }
+    },
+    "/api/cities/{cityId}/volunteers/{membershipId}/remove": {
+      "post": {
+        "operationId": "removeCityVolunteer",
+        "parameters": [
+          {
+            "name": "membershipId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "cityId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CityVolunteerListItemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove an active or paused volunteer membership and revoke their sessions",
+        "tags": [
+          "cities"
+        ]
+      }
+    },
     "/api/cities/{cityId}/memberships/pending": {
       "get": {
         "operationId": "listPendingCityMemberships",
@@ -3151,6 +3345,12 @@
             "example": "North",
             "nullable": true
           },
+          "coordinatorNotes": {
+            "type": "string",
+            "example": "Prefers morning pickups",
+            "nullable": true,
+            "description": "Coordinator-only notes. Never shown to volunteers."
+          },
           "dayResponseStatus": {
             "type": "string",
             "example": "confirmed",
@@ -3179,6 +3379,7 @@
           "createdAt",
           "approvedAt",
           "homeArea",
+          "coordinatorNotes",
           "dayResponseStatus",
           "cancelReason"
         ]
@@ -3196,6 +3397,23 @@
         "required": [
           "volunteers"
         ]
+      },
+      "UpdateVolunteerProfileDto": {
+        "type": "object",
+        "properties": {
+          "homeArea": {
+            "type": "string",
+            "example": "Neve Erez",
+            "nullable": true,
+            "description": "Volunteer neighborhood only. No exact home address."
+          },
+          "coordinatorNotes": {
+            "type": "string",
+            "example": "Prefers morning pickups",
+            "nullable": true,
+            "description": "Coordinator-only notes. Never shown to volunteers."
+          }
+        }
       },
       "CityMembershipRecordDto": {
         "type": "object",

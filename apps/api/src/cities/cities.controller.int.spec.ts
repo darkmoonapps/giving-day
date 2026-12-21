@@ -926,4 +926,120 @@ describe('Cities HTTP authorization', () => {
         .expect(400);
     });
   });
+
+  describe('volunteer profile management', () => {
+    const membershipId = '66666666-6666-4666-8666-666666666666';
+    const activeVolunteer = {
+      id: membershipId,
+      cityId: CITY_A_ID,
+      userId: VOLUNTEER_A_ID,
+      role: 'volunteer' as const,
+      status: 'active' as const,
+      inviteId: null,
+      approvedById: COORDINATOR_A_ID,
+      approvedAt: new Date('2026-10-01T09:00:00.000Z'),
+      homeArea: 'North',
+      coordinatorNotes: null,
+      createdAt: new Date('2026-10-01T09:00:00.000Z'),
+      updatedAt: new Date('2026-10-01T09:00:00.000Z'),
+      user: {
+        id: VOLUNTEER_A_ID,
+        firstName: 'Yonatan',
+        lastName: 'Bar',
+        email: 'yonatan.bar@example.com',
+        phone: '+972502222222',
+        archivedAt: null,
+      },
+    };
+
+    it('lets a coordinator update pause reactivate and remove a volunteer', async () => {
+      currentUser = coordinatorA();
+      mockPrisma.cityMembership.findFirst.mockResolvedValue(activeVolunteer);
+      mockPrisma.cityMembership.update.mockResolvedValue({
+        ...activeVolunteer,
+        homeArea: 'Neve Erez',
+        coordinatorNotes: 'Prefers morning pickups',
+      });
+
+      const updated = await request(app.getHttpServer())
+        .patch(`/api/cities/${CITY_A_ID}/volunteers/${membershipId}`)
+        .send({
+          homeArea: 'Neve Erez',
+          coordinatorNotes: 'Prefers morning pickups',
+        })
+        .expect(200);
+
+      expect(updated.body).toMatchObject({
+        membershipId,
+        homeArea: 'Neve Erez',
+        coordinatorNotes: 'Prefers morning pickups',
+      });
+      expect(mockPrisma.auditLog.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            action: 'membership.update',
+          }),
+        })
+      );
+
+      mockPrisma.cityMembership.update.mockResolvedValue({
+        ...activeVolunteer,
+        status: 'paused',
+      });
+      const paused = await request(app.getHttpServer())
+        .post(`/api/cities/${CITY_A_ID}/volunteers/${membershipId}/pause`)
+        .expect(200);
+      expect(paused.body.status).toBe('paused');
+
+      mockPrisma.cityMembership.findFirst.mockResolvedValue({
+        ...activeVolunteer,
+        status: 'paused',
+      });
+      mockPrisma.cityMembership.update.mockResolvedValue({
+        ...activeVolunteer,
+        status: 'active',
+      });
+      const reactivated = await request(app.getHttpServer())
+        .post(`/api/cities/${CITY_A_ID}/volunteers/${membershipId}/reactivate`)
+        .expect(200);
+      expect(reactivated.body.status).toBe('active');
+
+      mockPrisma.cityMembership.findFirst.mockResolvedValue(activeVolunteer);
+      mockPrisma.cityMembership.update.mockResolvedValue({
+        ...activeVolunteer,
+        status: 'removed',
+      });
+      mockPrisma.session.updateMany.mockResolvedValue({ count: 1 });
+      const removed = await request(app.getHttpServer())
+        .post(`/api/cities/${CITY_A_ID}/volunteers/${membershipId}/remove`)
+        .expect(200);
+      expect(removed.body.status).toBe('removed');
+    });
+
+    it('forbids a volunteer (403) and hides another city (404)', async () => {
+      currentUser = volunteerA();
+      await request(app.getHttpServer())
+        .patch(`/api/cities/${CITY_A_ID}/volunteers/${membershipId}`)
+        .send({ homeArea: 'Neve Erez' })
+        .expect(403);
+      await request(app.getHttpServer())
+        .post(`/api/cities/${CITY_A_ID}/volunteers/${membershipId}/pause`)
+        .expect(403);
+      await request(app.getHttpServer())
+        .post(`/api/cities/${CITY_A_ID}/volunteers/${membershipId}/remove`)
+        .expect(403);
+
+      currentUser = coordinatorB();
+      await request(app.getHttpServer())
+        .patch(`/api/cities/${CITY_A_ID}/volunteers/${membershipId}`)
+        .send({ homeArea: 'Neve Erez' })
+        .expect(404);
+      await request(app.getHttpServer())
+        .post(`/api/cities/${CITY_A_ID}/volunteers/${membershipId}/pause`)
+        .expect(404);
+      await request(app.getHttpServer())
+        .post(`/api/cities/${CITY_A_ID}/volunteers/${membershipId}/remove`)
+        .expect(404);
+    });
+  });
 });
