@@ -105,4 +105,25 @@ test.describe('Smoke Test', () => {
     await expect(page.getByTestId('home-page')).toHaveCount(0);
     await expect(page.getByTestId('onboarding-page')).toHaveCount(0);
   });
+
+  test('should load a lazy route chunk for the login page', async ({
+    page,
+  }) => {
+    const lazyLoginChunk = page.waitForResponse((response) => {
+      const url = response.url();
+      return (
+        response.request().resourceType() === 'script' &&
+        url.includes('login-page') &&
+        response.ok()
+      );
+    });
+
+    await page.goto('/login');
+    await lazyLoginChunk;
+
+    await expect(page.locator('html')).toHaveAttribute('lang', 'he');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(page.getByTestId('login-page')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'התחברות' })).toBeVisible();
+  });
 });
