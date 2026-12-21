@@ -9,6 +9,7 @@ import { Prisma } from '@prisma/client';
 import { AbilityFactory } from '../abilities/ability.factory';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { AuthService } from '../auth/auth.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   APPLICANT_ID,
@@ -103,6 +104,10 @@ describe('CitiesService', () => {
     record: vi.fn().mockResolvedValue(undefined),
   };
 
+  const mockNotifications = {
+    notifyUser: vi.fn().mockResolvedValue('sent'),
+  };
+
   beforeEach(async () => {
     mockPrisma.$transaction.mockImplementation(
       async (callback: (tx: typeof mockPrisma) => Promise<unknown>) =>
@@ -119,6 +124,10 @@ describe('CitiesService', () => {
           provide: AuditLogsService,
           useValue: mockAuditLogs,
         },
+        {
+          provide: NotificationsService,
+          useValue: mockNotifications,
+        },
       ],
     }).compile();
 
@@ -129,6 +138,7 @@ describe('CitiesService', () => {
         callback(mockPrisma)
     );
     mockAuditLogs.record.mockResolvedValue(undefined);
+    mockNotifications.notifyUser.mockResolvedValue('sent');
   });
 
   describe('createCity', () => {
@@ -746,6 +756,7 @@ describe('CitiesService', () => {
         lastName: 'Shalev',
         email: 'tamar.shalev@example.com',
         phone: '+972506666666',
+        locale: 'he' as const,
         archivedAt: null,
       },
     };
@@ -941,6 +952,112 @@ describe('CitiesService', () => {
         }),
         mockPrisma
       );
+      expect(mockNotifications.notifyUser).toHaveBeenCalledWith({
+        userId: APPLICANT_ID,
+        cityId: CITY_A_ID,
+        locale: 'he',
+        templateKey: 'membership_approved',
+        dedupeKey: `membership_approved:${pendingMembership.id}`,
+        vars: { cityName: 'חולון' },
+        data: {
+          cityId: CITY_A_ID,
+          membershipId: pendingMembership.id,
+          templateKey: 'membership_approved',
+        },
+      });
+    });
+
+    it('sends membership_approved with the user locale and English city name', async () => {
+      const englishApplicant = {
+        ...pendingMembership,
+        user: { ...pendingMembership.user, locale: 'en' as const },
+      };
+      mockPrisma.city.findUnique.mockResolvedValue(holonCity);
+      mockPrisma.cityMembership.findFirst.mockResolvedValue(englishApplicant);
+      mockPrisma.cityMembership.update.mockResolvedValue({
+        ...englishApplicant,
+        status: 'active',
+        approvedById: COORDINATOR_A_ID,
+        approvedAt: new Date('2026-10-28T10:00:00.000Z'),
+      });
+
+      await service.approveMembership(
+        CITY_A_ID,
+        pendingMembership.id,
+        coordinatorA()
+      );
+
+      expect(mockNotifications.notifyUser).toHaveBeenCalledWith(
+        expect.objectContaining({
+          locale: 'en',
+          vars: { cityName: 'Holon' },
+          dedupeKey: `membership_approved:${pendingMembership.id}`,
+        })
+      );
+    });
+
+    it('keeps the approval when the membership_approved push fails', async () => {
+      mockPrisma.city.findUnique.mockResolvedValue(holonCity);
+      mockPrisma.cityMembership.findFirst.mockResolvedValue(pendingMembership);
+      mockPrisma.cityMembership.update.mockResolvedValue({
+        ...pendingMembership,
+        status: 'active',
+        approvedById: COORDINATOR_A_ID,
+        approvedAt: new Date('2026-10-28T10:00:00.000Z'),
+      });
+      mockNotifications.notifyUser.mockRejectedValue(
+        new Error('push provider unavailable')
+      );
+
+      const result = await service.approveMembership(
+        CITY_A_ID,
+        pendingMembership.id,
+        coordinatorA()
+      );
+
+      expect(result.status).toBe('active');
+      expect(mockNotifications.notifyUser).toHaveBeenCalledOnce();
+      expect(mockPrisma.cityMembership.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ status: 'active' }),
+        })
+      );
+    });
+
+    it('keeps the approval when notifyUser reports failed or skipped', async () => {
+      mockPrisma.city.findUnique.mockResolvedValue(holonCity);
+      mockPrisma.cityMembership.findFirst.mockResolvedValue(pendingMembership);
+      mockPrisma.cityMembership.update.mockResolvedValue({
+        ...pendingMembership,
+        status: 'active',
+        approvedById: COORDINATOR_A_ID,
+        approvedAt: new Date('2026-10-28T10:00:00.000Z'),
+      });
+      mockNotifications.notifyUser.mockResolvedValueOnce('failed');
+
+      const failedResult = await service.approveMembership(
+        CITY_A_ID,
+        pendingMembership.id,
+        coordinatorA()
+      );
+      expect(failedResult.status).toBe('active');
+
+      mockPrisma.cityMembership.findFirst.mockResolvedValue(pendingMembership);
+      mockPrisma.cityMembership.update.mockResolvedValue({
+        ...pendingMembership,
+        status: 'active',
+        approvedById: COORDINATOR_A_ID,
+        approvedAt: new Date('2026-10-28T10:00:00.000Z'),
+      });
+      mockNotifications.notifyUser.mockResolvedValueOnce('skipped');
+
+      const skippedResult = await service.approveMembership(
+        CITY_A_ID,
+        pendingMembership.id,
+        coordinatorA()
+      );
+      expect(skippedResult.status).toBe('active');
+      expect(mockNotifications.notifyUser).toHaveBeenCalledTimes(2);
     });
 
     it('rejects a pending membership so the leaked link still grants no access', async () => {
@@ -976,6 +1093,7 @@ describe('CitiesService', () => {
         }),
         mockPrisma
       );
+      expect(mockNotifications.notifyUser).not.toHaveBeenCalled();
     });
 
     it('refuses to approve a membership that is not pending', async () => {

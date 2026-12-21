@@ -117,6 +117,17 @@ describe('Cities HTTP authorization', () => {
     auditLog: {
       create: vi.fn().mockResolvedValue({}),
     },
+    notificationLog: {
+      findUnique: vi.fn().mockResolvedValue(null),
+      create: vi.fn().mockResolvedValue({}),
+    },
+    pushSubscription: {
+      findMany: vi.fn().mockResolvedValue([]),
+      update: vi.fn(),
+    },
+    messageTemplate: {
+      findMany: vi.fn().mockResolvedValue([]),
+    },
     $transaction: vi.fn(),
     $queryRaw: vi.fn().mockResolvedValue([]),
     $connect: vi.fn(),
@@ -583,6 +594,7 @@ describe('Cities HTTP authorization', () => {
         lastName: 'Shalev',
         email: 'tamar.shalev@example.com',
         phone: '+972506666666',
+        locale: 'he' as const,
         archivedAt: null,
       },
     };
@@ -719,6 +731,7 @@ describe('Cities HTTP authorization', () => {
 
     it('lets a coordinator list, approve, and reject pending memberships', async () => {
       currentUser = coordinatorA();
+      mockPrisma.city.findUnique.mockResolvedValue(holonCity);
       mockPrisma.cityMembership.findMany.mockResolvedValue([pendingMembership]);
 
       const listed = await request(app.getHttpServer())
@@ -736,6 +749,9 @@ describe('Cities HTTP authorization', () => {
         approvedById: coordinatorA().id,
         approvedAt: new Date('2026-10-28T10:00:00.000Z'),
       });
+      mockPrisma.notificationLog.findUnique.mockResolvedValue(null);
+      mockPrisma.pushSubscription.findMany.mockResolvedValue([]);
+      mockPrisma.messageTemplate.findMany.mockResolvedValue([]);
 
       const approved = await request(app.getHttpServer())
         .post(
@@ -744,12 +760,23 @@ describe('Cities HTTP authorization', () => {
         .expect(200);
 
       expect(approved.body.status).toBe('active');
+      expect(mockPrisma.notificationLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          userId: APPLICANT_ID,
+          cityId: CITY_A_ID,
+          templateKey: 'membership_approved',
+          dedupeKey: `membership_approved:${pendingMembership.id}`,
+          status: 'failed',
+          error: 'notifications.no_subscription',
+        }),
+      });
 
       mockPrisma.cityMembership.findFirst.mockResolvedValue(pendingMembership);
       mockPrisma.cityMembership.update.mockResolvedValue({
         ...pendingMembership,
         status: 'removed',
       });
+      mockPrisma.notificationLog.create.mockClear();
 
       const rejected = await request(app.getHttpServer())
         .post(
@@ -758,6 +785,7 @@ describe('Cities HTTP authorization', () => {
         .expect(200);
 
       expect(rejected.body.status).toBe('removed');
+      expect(mockPrisma.notificationLog.create).not.toHaveBeenCalled();
     });
 
     it('forbids volunteers from listing, approving, or rejecting', async () => {
