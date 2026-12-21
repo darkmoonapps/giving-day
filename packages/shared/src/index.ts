@@ -151,6 +151,12 @@ export {
   type DistributionDayDashboard,
 } from './schemas/distribution-day-dashboard';
 export {
+  distributionDayLiveEventSchema,
+  distributionDayLiveEventTypeSchema,
+  type DistributionDayLiveEvent,
+  type DistributionDayLiveEventType,
+} from './schemas/distribution-day-events';
+export {
   cityPastDistributionDaysStatsSchema,
   pastDistributionDayStatsSchema,
   pastDistributionDayStatsTotalsSchema,

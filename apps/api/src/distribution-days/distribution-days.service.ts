@@ -49,6 +49,7 @@ import {
   timeToSeconds,
 } from '../common/time-of-day';
 import { DeliveriesService } from '../deliveries/deliveries.service';
+import { DistributionDayEventsService } from '../events/distribution-day-events.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import type { OpenDistributionDayDto } from './dto/open-distribution-day.dto';
@@ -145,7 +146,8 @@ export class DistributionDaysService {
     private readonly abilityFactory: AbilityFactory,
     private readonly notificationsService: NotificationsService,
     private readonly deliveriesService: DeliveriesService,
-    private readonly auditLogs: AuditLogsService
+    private readonly auditLogs: AuditLogsService,
+    private readonly dayEvents: DistributionDayEventsService
   ) {}
 
   async open(
@@ -397,49 +399,71 @@ export class DistributionDaysService {
     const cancelReason =
       payload.status === 'declined' ? payload.cancelReason : null;
 
-    const saved = await this.prisma.$transaction(async (tx) => {
-      const participation = await tx.dayParticipation.upsert({
-        where: {
-          dayId_volunteerId: {
-            dayId: day.id,
-            volunteerId: actor.id,
-          },
-        },
-        create: {
-          cityId,
-          dayId: day.id,
-          volunteerId: actor.id,
-          status: payload.status,
-          respondedAt,
-          cancelReason,
-        },
-        update: {
-          status: payload.status,
-          respondedAt,
-          cancelReason,
-        },
-      });
-
-      if (payload.status === 'declined') {
-        await tx.delivery.updateMany({
+    const { participation, unassignedCount } = await this.prisma.$transaction(
+      async (tx) => {
+        const saved = await tx.dayParticipation.upsert({
           where: {
+            dayId_volunteerId: {
+              dayId: day.id,
+              volunteerId: actor.id,
+            },
+          },
+          create: {
             cityId,
             dayId: day.id,
             volunteerId: actor.id,
-            status: { in: ['assigned', 'picked'] },
+            status: payload.status,
+            respondedAt,
+            cancelReason,
           },
-          data: {
-            volunteerId: null,
-            status: 'unassigned',
-            assignedAt: null,
+          update: {
+            status: payload.status,
+            respondedAt,
+            cancelReason,
           },
         });
+
+        let cleared = 0;
+        if (payload.status === 'declined') {
+          const result = await tx.delivery.updateMany({
+            where: {
+              cityId,
+              dayId: day.id,
+              volunteerId: actor.id,
+              status: { in: ['assigned', 'picked'] },
+            },
+            data: {
+              volunteerId: null,
+              status: 'unassigned',
+              assignedAt: null,
+            },
+          });
+          cleared = result.count;
+        }
+
+        return { participation: saved, unassignedCount: cleared };
       }
+    );
 
-      return participation;
-    });
+    if (payload.status === 'confirmed') {
+      this.dayEvents.publish('volunteer-confirmed', {
+        dayId: day.id,
+        cityId,
+      });
+    } else {
+      this.dayEvents.publish('volunteer-declined', {
+        dayId: day.id,
+        cityId,
+      });
+      if (unassignedCount > 0) {
+        this.dayEvents.publish('elder-unassigned', {
+          dayId: day.id,
+          cityId,
+        });
+      }
+    }
 
-    return this.toOwnParticipation(saved);
+    return this.toOwnParticipation(participation);
   }
 
   async listParticipations(

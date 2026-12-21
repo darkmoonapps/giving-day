@@ -106,6 +106,9 @@ describe('CoordinatorDayDashboardPage', () => {
       'Family event in Holon'
     );
     expect(screen.getByText('Yosef Abraham')).toBeInTheDocument();
+    expect(
+      await screen.findByTestId('dashboard-live-status')
+    ).toBeInTheDocument();
 
     await user.click(screen.getByTestId('dashboard-needs-volunteer-link'));
     expect(

@@ -33,6 +33,7 @@ import {
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { assertCanOnCity } from '../cities/city-access';
 import { confirmedAssignableWhere } from '../common/confirmed-assignable-volunteer';
+import { DistributionDayEventsService } from '../events/distribution-day-events.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 const REASSIGNABLE_STATUSES: DeliveryStatus[] = ['unassigned', 'assigned'];
@@ -106,7 +107,8 @@ export class DeliveriesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly abilityFactory: AbilityFactory,
-    private readonly auditLogs: AuditLogsService
+    private readonly auditLogs: AuditLogsService,
+    private readonly dayEvents: DistributionDayEventsService
   ) {}
 
   async prefillFromPermanentMatches(
@@ -381,6 +383,12 @@ export class DeliveriesService {
       return row;
     });
 
+    if (payload.volunteerId === null) {
+      this.dayEvents.publish('elder-unassigned', { dayId, cityId });
+    } else {
+      this.dayEvents.publish('delivery-assigned', { dayId, cityId });
+    }
+
     return this.toCoordinatorDelivery(
       updated,
       updated.volunteerId === null
@@ -485,6 +493,8 @@ export class DeliveriesService {
 
       return row;
     });
+
+    this.dayEvents.publish('delivery-status-changed', { dayId, cityId });
 
     return this.toVolunteerDelivery(updated);
   }

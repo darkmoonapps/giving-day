@@ -3,6 +3,7 @@ import { AbilitiesModule } from '../abilities/abilities.module';
 import { AuditLogsModule } from '../audit-logs/audit-logs.module';
 import { AuthModule } from '../auth/auth.module';
 import { DeliveriesModule } from '../deliveries/deliveries.module';
+import { EventsModule } from '../events/events.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { DistributionDaysController } from './distribution-days.controller';
 import { DistributionDaysService } from './distribution-days.service';
@@ -13,6 +14,7 @@ import { DistributionDaysService } from './distribution-days.service';
     AuthModule,
     NotificationsModule,
     DeliveriesModule,
+    EventsModule,
     AuditLogsModule,
   ],
   controllers: [DistributionDaysController],

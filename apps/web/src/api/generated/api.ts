@@ -4379,6 +4379,107 @@ export const useResetCityMessageTemplate = <TError = unknown,
     }
     
 /**
+ * @summary Subscribe to live coordinator dashboard updates for one distribution day (SSE)
+ */
+export const getStreamDistributionDayEventsUrl = (dayId: string,) => {
+
+
+  
+
+  return `/api/events/distribution-day/${dayId}`
+}
+
+export const streamDistributionDayEvents = async (dayId: string, options?: RequestInit): Promise<void> => {
+  
+  return apiFetch<void>(getStreamDistributionDayEventsUrl(dayId),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getStreamDistributionDayEventsQueryKey = (dayId?: string,) => {
+    return [
+    `/api/events/distribution-day/${dayId}`
+    ] as const;
+    }
+
+    
+export const getStreamDistributionDayEventsQueryOptions = <TData = Awaited<ReturnType<typeof streamDistributionDayEvents>>, TError = unknown>(dayId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof streamDistributionDayEvents>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getStreamDistributionDayEventsQueryKey(dayId);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof streamDistributionDayEvents>>> = ({ signal }) => streamDistributionDayEvents(dayId, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(dayId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof streamDistributionDayEvents>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type StreamDistributionDayEventsQueryResult = NonNullable<Awaited<ReturnType<typeof streamDistributionDayEvents>>>
+export type StreamDistributionDayEventsQueryError = unknown
+
+
+export function useStreamDistributionDayEvents<TData = Awaited<ReturnType<typeof streamDistributionDayEvents>>, TError = unknown>(
+ dayId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof streamDistributionDayEvents>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof streamDistributionDayEvents>>,
+          TError,
+          Awaited<ReturnType<typeof streamDistributionDayEvents>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useStreamDistributionDayEvents<TData = Awaited<ReturnType<typeof streamDistributionDayEvents>>, TError = unknown>(
+ dayId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof streamDistributionDayEvents>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof streamDistributionDayEvents>>,
+          TError,
+          Awaited<ReturnType<typeof streamDistributionDayEvents>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useStreamDistributionDayEvents<TData = Awaited<ReturnType<typeof streamDistributionDayEvents>>, TError = unknown>(
+ dayId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof streamDistributionDayEvents>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Subscribe to live coordinator dashboard updates for one distribution day (SSE)
+ */
+
+export function useStreamDistributionDayEvents<TData = Awaited<ReturnType<typeof streamDistributionDayEvents>>, TError = unknown>(
+ dayId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof streamDistributionDayEvents>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getStreamDistributionDayEventsQueryOptions(dayId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+
+/**
  * @summary List distribution days for a city (volunteers see published and in-progress only)
  */
 export const getListDistributionDaysUrl = (cityId: string,) => {

@@ -105,6 +105,7 @@ test.describe('Coordinator distribution-day dashboard', () => {
     await page.getByTestId('view-dashboard').click();
 
     await expect(page.getByTestId('coordinator-dashboard-page')).toBeVisible();
+    await expect(page.getByTestId('dashboard-live-status')).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expect(page.getByTestId('dashboard-stat-volunteers')).toContainText(
       '3'
