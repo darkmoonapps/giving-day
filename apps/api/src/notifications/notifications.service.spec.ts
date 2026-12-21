@@ -761,4 +761,65 @@ describe('NotificationsService', () => {
       });
     });
   });
+
+  describe('notifyUser change_request_reviewed', () => {
+    const requestId = '17171717-1717-4171-8171-171717171717';
+    const approvedDedupeKey = `change_request_reviewed:${requestId}:approved`;
+    const rejectedDedupeKey = `change_request_reviewed:${requestId}:rejected`;
+
+    it('sends change_request_reviewed with status and records a sent log', async () => {
+      mockPrisma.pushSubscription.findMany.mockResolvedValue([pushSub]);
+
+      const status = await service.notifyUser({
+        userId: VOLUNTEER_A_ID,
+        cityId: CITY_A_ID,
+        locale: 'he',
+        templateKey: 'change_request_reviewed',
+        dedupeKey: approvedDedupeKey,
+        vars: { status: 'approved' },
+        data: {
+          cityId: CITY_A_ID,
+          requestId,
+          status: 'approved',
+          templateKey: 'change_request_reviewed',
+        },
+      });
+
+      expect(status).toBe('sent');
+      expect(provider.send).toHaveBeenCalledOnce();
+      expect(mockPrisma.notificationLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          userId: VOLUNTEER_A_ID,
+          templateKey: 'change_request_reviewed',
+          status: 'sent',
+          dedupeKey: approvedDedupeKey,
+        }),
+      });
+    });
+
+    it('skips when change_request_reviewed was already logged for that outcome', async () => {
+      mockPrisma.notificationLog.findUnique.mockResolvedValue({
+        id: 'log-change-request-reviewed',
+      });
+
+      const status = await service.notifyUser({
+        userId: VOLUNTEER_A_ID,
+        cityId: CITY_A_ID,
+        locale: 'en',
+        templateKey: 'change_request_reviewed',
+        dedupeKey: rejectedDedupeKey,
+        vars: { status: 'rejected' },
+        data: {
+          cityId: CITY_A_ID,
+          requestId,
+          status: 'rejected',
+          templateKey: 'change_request_reviewed',
+        },
+      });
+
+      expect(status).toBe('skipped');
+      expect(provider.send).not.toHaveBeenCalled();
+      expect(mockPrisma.notificationLog.create).not.toHaveBeenCalled();
+    });
+  });
 });

@@ -2,6 +2,7 @@ import { subject } from '@casl/ability';
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import {
@@ -19,6 +20,7 @@ import {
   type ElderChangeRequestsResponse,
   type ElderContactInput,
   type ListElderChangeRequestsQuery,
+  type Locale,
   type ProposedElderChanges,
   type RejectElderChangeRequest,
 } from '@giving-day/shared';
@@ -37,6 +39,7 @@ import {
 } from '../abilities/ability.factory';
 import { assertCanOnCity } from '../cities/city-access';
 import { parseDateOnly, todayInTimeZone } from '../common/time-of-day';
+import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import type { CreateElderChangeRequestDto } from './dto/create-elder-change-request.dto';
 import type { RejectElderChangeRequestDto } from './dto/reject-elder-change-request.dto';
@@ -59,6 +62,7 @@ const REQUEST_INCLUDE = {
       id: true,
       firstName: true,
       lastName: true,
+      locale: true,
     },
   },
 } satisfies Prisma.ElderChangeRequestInclude;
@@ -67,7 +71,26 @@ type ElderWithContacts = Elder & { contacts: ElderContact[] };
 
 type RequestWithRelations = ElderChangeRequest & {
   elder: ElderWithContacts;
-  requestedBy: Pick<User, 'id' | 'firstName' | 'lastName'>;
+  requestedBy: Pick<User, 'id' | 'firstName' | 'lastName' | 'locale'>;
+};
+
+type ReviewedChangeRequestStatus = Extract<
+  ChangeRequestStatus,
+  'approved' | 'rejected'
+>;
+
+const REVIEWED_STATUS_LABELS: Record<
+  Locale,
+  Record<ReviewedChangeRequestStatus, string>
+> = {
+  he: {
+    approved: 'אושרה',
+    rejected: 'נדחתה',
+  },
+  en: {
+    approved: 'approved',
+    rejected: 'rejected',
+  },
 };
 
 type CityRow = {
@@ -77,9 +100,12 @@ type CityRow = {
 
 @Injectable()
 export class ElderChangeRequestsService {
+  private readonly logger = new Logger(ElderChangeRequestsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
-    private readonly abilityFactory: AbilityFactory
+    private readonly abilityFactory: AbilityFactory,
+    private readonly notificationsService: NotificationsService
   ) {}
 
   async list(
@@ -232,6 +258,8 @@ export class ElderChangeRequestsService {
       });
     });
 
+    await this.notifyChangeRequestReviewed(updated, 'approved');
+
     return this.toDto(updated);
   }
 
@@ -268,7 +296,44 @@ export class ElderChangeRequestsService {
       });
     });
 
+    await this.notifyChangeRequestReviewed(updated, 'rejected');
+
     return this.toDto(updated);
+  }
+
+  /**
+   * Push the city's `change_request_reviewed` template after a successful
+   * approve or reject. Failures and missing subscriptions are logged only —
+   * they must not undo the review. Dedupe is per request+outcome.
+   */
+  private async notifyChangeRequestReviewed(
+    request: RequestWithRelations,
+    status: ReviewedChangeRequestStatus
+  ): Promise<void> {
+    try {
+      const locale: Locale = request.requestedBy.locale === 'en' ? 'en' : 'he';
+
+      await this.notificationsService.notifyUser({
+        userId: request.requestedById,
+        cityId: request.cityId,
+        locale,
+        templateKey: 'change_request_reviewed',
+        dedupeKey: `change_request_reviewed:${request.id}:${status}`,
+        vars: { status: REVIEWED_STATUS_LABELS[locale][status] },
+        data: {
+          cityId: request.cityId,
+          requestId: request.id,
+          status,
+          templateKey: 'change_request_reviewed',
+        },
+      });
+    } catch (error: unknown) {
+      this.logger.warn(
+        `change_request_reviewed push failed for request ${request.id}: ${
+          error instanceof Error ? error.message : 'unknown_error'
+        }`
+      );
+    }
   }
 
   private parseCreate(

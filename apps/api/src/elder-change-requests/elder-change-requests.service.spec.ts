@@ -1,6 +1,7 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { AbilityFactory } from '../abilities/ability.factory';
+import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   CITY_A_ID,
@@ -63,6 +64,10 @@ describe('ElderChangeRequestsService', () => {
     $transaction: vi.fn(),
   };
 
+  const mockNotifications = {
+    notifyUser: vi.fn().mockResolvedValue('sent'),
+  };
+
   beforeEach(async () => {
     mockPrisma.$transaction.mockImplementation(
       async (callback: (tx: typeof mockPrisma) => Promise<unknown>) =>
@@ -74,6 +79,10 @@ describe('ElderChangeRequestsService', () => {
         ElderChangeRequestsService,
         AbilityFactory,
         { provide: PrismaService, useValue: mockPrisma },
+        {
+          provide: NotificationsService,
+          useValue: mockNotifications,
+        },
       ],
     }).compile();
 
@@ -92,6 +101,7 @@ describe('ElderChangeRequestsService', () => {
     mockPrisma.elderChangeRequest.findFirstOrThrow.mockResolvedValue(requestA);
     mockPrisma.elderChangeRequest.create.mockResolvedValue(requestA);
     mockPrisma.elderChangeRequest.updateMany.mockResolvedValue({ count: 1 });
+    mockNotifications.notifyUser.mockResolvedValue('sent');
   });
 
   describe('list', () => {
@@ -358,6 +368,98 @@ describe('ElderChangeRequestsService', () => {
           notes: 'Entrance is on the side',
         },
       });
+      expect(mockNotifications.notifyUser).toHaveBeenCalledWith({
+        userId: VOLUNTEER_A_ID,
+        cityId: CITY_A_ID,
+        locale: 'he',
+        templateKey: 'change_request_reviewed',
+        dedupeKey: `change_request_reviewed:${CHANGE_REQUEST_A_ID}:approved`,
+        vars: { status: 'אושרה' },
+        data: {
+          cityId: CITY_A_ID,
+          requestId: CHANGE_REQUEST_A_ID,
+          status: 'approved',
+          templateKey: 'change_request_reviewed',
+        },
+      });
+    });
+
+    it('sends change_request_reviewed with the requester English locale', async () => {
+      const englishRequester = fakeChangeRequest({
+        status: 'approved',
+        reviewedById: COORDINATOR_A_ID,
+        reviewedAt: new Date('2026-10-31T10:00:00.000Z'),
+        elder: fakeElder({
+          street: '4 Park Ave',
+          notes: 'Entrance is on the side',
+        }),
+        requestedBy: {
+          id: VOLUNTEER_A_ID,
+          firstName: 'Yonatan',
+          lastName: 'Bar',
+          locale: 'en',
+        },
+      });
+      mockPrisma.elderChangeRequest.findFirstOrThrow.mockResolvedValue(
+        englishRequester
+      );
+
+      await service.approve(CITY_A_ID, CHANGE_REQUEST_A_ID, coordinatorA());
+
+      expect(mockNotifications.notifyUser).toHaveBeenCalledWith(
+        expect.objectContaining({
+          locale: 'en',
+          vars: { status: 'approved' },
+          data: expect.objectContaining({ status: 'approved' }),
+          dedupeKey: `change_request_reviewed:${CHANGE_REQUEST_A_ID}:approved`,
+        })
+      );
+    });
+
+    it('keeps the approval when the change_request_reviewed push fails', async () => {
+      mockPrisma.elderChangeRequest.findFirstOrThrow.mockResolvedValue(
+        approvedRequest
+      );
+      mockNotifications.notifyUser.mockRejectedValue(
+        new Error('push provider unavailable')
+      );
+
+      const result = await service.approve(
+        CITY_A_ID,
+        CHANGE_REQUEST_A_ID,
+        coordinatorA()
+      );
+
+      expect(result.status).toBe('approved');
+      expect(mockPrisma.elder.update).toHaveBeenCalled();
+      expect(mockNotifications.notifyUser).toHaveBeenCalledOnce();
+    });
+
+    it('keeps the approval when notifyUser reports failed or skipped', async () => {
+      mockPrisma.elderChangeRequest.findFirstOrThrow.mockResolvedValue(
+        approvedRequest
+      );
+      mockNotifications.notifyUser.mockResolvedValueOnce('failed');
+
+      const failedResult = await service.approve(
+        CITY_A_ID,
+        CHANGE_REQUEST_A_ID,
+        coordinatorA()
+      );
+      expect(failedResult.status).toBe('approved');
+
+      mockPrisma.elderChangeRequest.findFirstOrThrow.mockResolvedValue(
+        approvedRequest
+      );
+      mockNotifications.notifyUser.mockResolvedValueOnce('skipped');
+
+      const skippedResult = await service.approve(
+        CITY_A_ID,
+        CHANGE_REQUEST_A_ID,
+        coordinatorA()
+      );
+      expect(skippedResult.status).toBe('approved');
+      expect(mockNotifications.notifyUser).toHaveBeenCalledTimes(2);
     });
 
     it('replaces next-of-kin contacts when they are part of the request', async () => {
@@ -420,12 +522,14 @@ describe('ElderChangeRequestsService', () => {
       await expect(
         service.approve(CITY_A_ID, CHANGE_REQUEST_A_ID, coordinatorA())
       ).rejects.toMatchObject({ message: 'change_requests.not_pending' });
+      expect(mockNotifications.notifyUser).not.toHaveBeenCalled();
     });
 
     it('forbids a volunteer from approving', async () => {
       await expect(
         service.approve(CITY_A_ID, CHANGE_REQUEST_A_ID, volunteerA())
       ).rejects.toBeInstanceOf(NotFoundException);
+      expect(mockNotifications.notifyUser).not.toHaveBeenCalled();
     });
   });
 
@@ -463,12 +567,92 @@ describe('ElderChangeRequestsService', () => {
           reviewNote: 'Please call the Holon office first',
         }),
       });
+      expect(mockNotifications.notifyUser).toHaveBeenCalledWith({
+        userId: VOLUNTEER_A_ID,
+        cityId: CITY_A_ID,
+        locale: 'he',
+        templateKey: 'change_request_reviewed',
+        dedupeKey: `change_request_reviewed:${CHANGE_REQUEST_A_ID}:rejected`,
+        vars: { status: 'נדחתה' },
+        data: {
+          cityId: CITY_A_ID,
+          requestId: CHANGE_REQUEST_A_ID,
+          status: 'rejected',
+          templateKey: 'change_request_reviewed',
+        },
+      });
+    });
+
+    it('sends change_request_reviewed reject with the requester English locale', async () => {
+      const rejected = fakeChangeRequest({
+        status: 'rejected',
+        reviewedById: COORDINATOR_A_ID,
+        reviewedAt: new Date('2026-10-31T10:00:00.000Z'),
+        requestedBy: {
+          id: VOLUNTEER_A_ID,
+          firstName: 'Yonatan',
+          lastName: 'Bar',
+          locale: 'en',
+        },
+      });
+      mockPrisma.elderChangeRequest.findFirstOrThrow.mockResolvedValue(
+        rejected
+      );
+
+      await service.reject(CITY_A_ID, CHANGE_REQUEST_A_ID, {}, coordinatorA());
+
+      expect(mockNotifications.notifyUser).toHaveBeenCalledWith(
+        expect.objectContaining({
+          locale: 'en',
+          vars: { status: 'rejected' },
+          data: expect.objectContaining({ status: 'rejected' }),
+          dedupeKey: `change_request_reviewed:${CHANGE_REQUEST_A_ID}:rejected`,
+        })
+      );
+    });
+
+    it('keeps the rejection when the change_request_reviewed push fails', async () => {
+      const rejected = fakeChangeRequest({
+        status: 'rejected',
+        reviewedById: COORDINATOR_A_ID,
+        reviewedAt: new Date('2026-10-31T10:00:00.000Z'),
+      });
+      mockPrisma.elderChangeRequest.findFirstOrThrow.mockResolvedValue(
+        rejected
+      );
+      mockNotifications.notifyUser.mockRejectedValue(
+        new Error('push provider unavailable')
+      );
+
+      const result = await service.reject(
+        CITY_A_ID,
+        CHANGE_REQUEST_A_ID,
+        {},
+        coordinatorA()
+      );
+
+      expect(result.status).toBe('rejected');
+      expect(mockPrisma.elderChangeRequest.updateMany).toHaveBeenCalled();
+      expect(mockNotifications.notifyUser).toHaveBeenCalledOnce();
+    });
+
+    it('does not notify when the reject itself fails', async () => {
+      mockPrisma.elderChangeRequest.findFirst.mockResolvedValue({
+        ...requestA,
+        status: 'approved',
+      });
+
+      await expect(
+        service.reject(CITY_A_ID, CHANGE_REQUEST_A_ID, {}, coordinatorA())
+      ).rejects.toMatchObject({ message: 'change_requests.not_pending' });
+      expect(mockNotifications.notifyUser).not.toHaveBeenCalled();
     });
 
     it('hides another city from a coordinator', async () => {
       await expect(
         service.reject(CITY_A_ID, CHANGE_REQUEST_A_ID, {}, coordinatorB())
       ).rejects.toBeInstanceOf(NotFoundException);
+      expect(mockNotifications.notifyUser).not.toHaveBeenCalled();
     });
   });
 });

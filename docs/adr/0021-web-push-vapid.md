@@ -40,6 +40,10 @@ native APIs). Paid vendors and credit-card accounts are out of scope
   assigned volunteer (city template for their locale), deduped by
   `reassigned:{deliveryId}:{volunteerId}`. Unassign and unchanged
   volunteer skip the push; push failure does not roll back the assignment.
+- Elder change-request approve/reject pushes `change_request_reviewed` to
+  `requestedById` (city template for their locale, `status` approved or
+  rejected), deduped by `change_request_reviewed:{requestId}:{status}`.
+  Push failure does not roll back the review.
 - No Firebase, OneSignal, or other paid push product.
 
 ## Consequences

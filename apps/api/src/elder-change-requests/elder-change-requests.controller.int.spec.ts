@@ -9,10 +9,12 @@ import { AppModule } from '../app.module';
 import type { UserWithMemberships } from '../abilities/ability.factory';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { configureApp } from '../configure-app';
+import { NOTIFICATION_PROVIDER } from '../notifications/notification.provider';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   CITY_A_ID,
   COORDINATOR_A_ID,
+  VOLUNTEER_A_ID,
   coordinatorA,
   coordinatorB,
   pendingVolunteer,
@@ -72,9 +74,27 @@ describe('Elder change requests HTTP authorization', () => {
     delivery: {
       findFirst: vi.fn().mockResolvedValue(null),
     },
+    notificationLog: {
+      findUnique: vi.fn().mockResolvedValue(null),
+      create: vi.fn(),
+    },
+    pushSubscription: {
+      findMany: vi.fn().mockResolvedValue([]),
+      findUnique: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+      delete: vi.fn(),
+    },
+    messageTemplate: {
+      findMany: vi.fn().mockResolvedValue([]),
+    },
     $transaction: vi.fn(),
     $connect: vi.fn(),
     $disconnect: vi.fn(),
+  };
+
+  const mockPushProvider = {
+    send: vi.fn().mockResolvedValue({ ok: true }),
   };
 
   beforeAll(async () => {
@@ -88,6 +108,8 @@ describe('Elder change requests HTTP authorization', () => {
     })
       .overrideProvider(PrismaService)
       .useValue(mockPrisma)
+      .overrideProvider(NOTIFICATION_PROVIDER)
+      .useValue(mockPushProvider)
       .overrideGuard(JwtAuthGuard)
       .useValue({
         canActivate: (context: ExecutionContext): boolean => {
@@ -125,6 +147,10 @@ describe('Elder change requests HTTP authorization', () => {
     mockPrisma.elderChangeRequest.findFirstOrThrow.mockResolvedValue(requestA);
     mockPrisma.elderChangeRequest.create.mockResolvedValue(requestA);
     mockPrisma.elderChangeRequest.updateMany.mockResolvedValue({ count: 1 });
+    mockPrisma.notificationLog.findUnique.mockResolvedValue(null);
+    mockPrisma.pushSubscription.findMany.mockResolvedValue([]);
+    mockPrisma.messageTemplate.findMany.mockResolvedValue([]);
+    mockPushProvider.send.mockResolvedValue({ ok: true });
     mockPrisma.$transaction.mockImplementation(
       async (callback: (tx: typeof mockPrisma) => Promise<unknown>) =>
         callback(mockPrisma)
@@ -261,6 +287,16 @@ describe('Elder change requests HTTP authorization', () => {
       mockPrisma.elderChangeRequest.findFirstOrThrow.mockResolvedValue(
         approvedRequest
       );
+      mockPrisma.pushSubscription.findMany.mockResolvedValue([
+        {
+          id: 'sub-1',
+          userId: VOLUNTEER_A_ID,
+          endpoint: 'https://push.example/holon',
+          p256dh: 'p256dh',
+          auth: 'auth',
+          disabledAt: null,
+        },
+      ]);
 
       const response = await request(app.getHttpServer())
         .post(
@@ -270,6 +306,122 @@ describe('Elder change requests HTTP authorization', () => {
 
       expect(response.body.status).toBe('approved');
       expect(mockPrisma.elder.update).toHaveBeenCalled();
+      expect(mockPushProvider.send).toHaveBeenCalledOnce();
+      expect(mockPushProvider.send).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          templateKey: 'change_request_reviewed',
+          title: 'בקשת שינוי נבדקה',
+          body: 'בקשת השינוי שלכם נבדקה. הסטטוס: אושרה.',
+          data: expect.objectContaining({
+            status: 'approved',
+            requestId: CHANGE_REQUEST_A_ID,
+            templateKey: 'change_request_reviewed',
+          }),
+          dedupeKey: `change_request_reviewed:${CHANGE_REQUEST_A_ID}:approved`,
+        })
+      );
+      expect(mockPrisma.notificationLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          userId: VOLUNTEER_A_ID,
+          cityId: CITY_A_ID,
+          templateKey: 'change_request_reviewed',
+          status: 'sent',
+          dedupeKey: `change_request_reviewed:${CHANGE_REQUEST_A_ID}:approved`,
+        }),
+      });
+    });
+
+    it('renders change_request_reviewed approve push in English for en requesters', async () => {
+      currentUser = coordinatorA();
+      mockPrisma.elderChangeRequest.findFirstOrThrow.mockResolvedValue(
+        fakeChangeRequest({
+          status: 'approved',
+          reviewedById: COORDINATOR_A_ID,
+          reviewedAt: new Date('2026-10-31T10:00:00.000Z'),
+          elder: fakeElder({
+            street: '4 Park Ave',
+            notes: 'Entrance is on the side',
+          }),
+          requestedBy: {
+            id: VOLUNTEER_A_ID,
+            firstName: 'Yonatan',
+            lastName: 'Bar',
+            locale: 'en',
+          },
+        })
+      );
+      mockPrisma.pushSubscription.findMany.mockResolvedValue([
+        {
+          id: 'sub-1',
+          userId: VOLUNTEER_A_ID,
+          endpoint: 'https://push.example/holon',
+          p256dh: 'p256dh',
+          auth: 'auth',
+          disabledAt: null,
+        },
+      ]);
+
+      await request(app.getHttpServer())
+        .post(
+          `/api/cities/${CITY_A_ID}/elder-change-requests/${CHANGE_REQUEST_A_ID}/approve`
+        )
+        .expect(200);
+
+      expect(mockPushProvider.send).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          templateKey: 'change_request_reviewed',
+          title: 'Change request reviewed',
+          body: 'Your change request was reviewed. Status: approved.',
+          data: expect.objectContaining({ status: 'approved' }),
+          dedupeKey: `change_request_reviewed:${CHANGE_REQUEST_A_ID}:approved`,
+        })
+      );
+    });
+
+    it('keeps the approval when the volunteer has no push subscription', async () => {
+      currentUser = coordinatorA();
+      mockPrisma.elderChangeRequest.findFirstOrThrow.mockResolvedValue(
+        approvedRequest
+      );
+      mockPrisma.pushSubscription.findMany.mockResolvedValue([]);
+
+      const response = await request(app.getHttpServer())
+        .post(
+          `/api/cities/${CITY_A_ID}/elder-change-requests/${CHANGE_REQUEST_A_ID}/approve`
+        )
+        .expect(200);
+
+      expect(response.body.status).toBe('approved');
+      expect(mockPrisma.elder.update).toHaveBeenCalled();
+      expect(mockPushProvider.send).not.toHaveBeenCalled();
+      expect(mockPrisma.notificationLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          userId: VOLUNTEER_A_ID,
+          templateKey: 'change_request_reviewed',
+          status: 'failed',
+          error: 'notifications.no_subscription',
+          dedupeKey: `change_request_reviewed:${CHANGE_REQUEST_A_ID}:approved`,
+        }),
+      });
+    });
+
+    it('does not send a push when the approve itself fails', async () => {
+      currentUser = coordinatorA();
+      mockPrisma.elderChangeRequest.findFirst.mockResolvedValue({
+        ...requestA,
+        status: 'rejected',
+      });
+
+      await request(app.getHttpServer())
+        .post(
+          `/api/cities/${CITY_A_ID}/elder-change-requests/${CHANGE_REQUEST_A_ID}/approve`
+        )
+        .expect(400);
+
+      expect(mockPushProvider.send).not.toHaveBeenCalled();
+      expect(mockPrisma.notificationLog.create).not.toHaveBeenCalled();
     });
 
     it('forbids a volunteer from approving', async () => {
@@ -279,6 +431,7 @@ describe('Elder change requests HTTP authorization', () => {
           `/api/cities/${CITY_A_ID}/elder-change-requests/${CHANGE_REQUEST_A_ID}/approve`
         )
         .expect(403);
+      expect(mockPushProvider.send).not.toHaveBeenCalled();
     });
 
     it('hides another city from a coordinator', async () => {
@@ -288,6 +441,7 @@ describe('Elder change requests HTTP authorization', () => {
           `/api/cities/${CITY_A_ID}/elder-change-requests/${CHANGE_REQUEST_A_ID}/approve`
         )
         .expect(404);
+      expect(mockPushProvider.send).not.toHaveBeenCalled();
     });
   });
 
@@ -302,6 +456,16 @@ describe('Elder change requests HTTP authorization', () => {
           reviewNote: 'Please call the Holon office first',
         })
       );
+      mockPrisma.pushSubscription.findMany.mockResolvedValue([
+        {
+          id: 'sub-1',
+          userId: VOLUNTEER_A_ID,
+          endpoint: 'https://push.example/holon',
+          p256dh: 'p256dh',
+          auth: 'auth',
+          disabledAt: null,
+        },
+      ]);
 
       const response = await request(app.getHttpServer())
         .post(
@@ -314,6 +478,106 @@ describe('Elder change requests HTTP authorization', () => {
       expect(response.body.reviewNote).toBe(
         'Please call the Holon office first'
       );
+      expect(mockPushProvider.send).toHaveBeenCalledOnce();
+      expect(mockPushProvider.send).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          templateKey: 'change_request_reviewed',
+          title: 'בקשת שינוי נבדקה',
+          body: 'בקשת השינוי שלכם נבדקה. הסטטוס: נדחתה.',
+          data: expect.objectContaining({
+            status: 'rejected',
+            requestId: CHANGE_REQUEST_A_ID,
+            templateKey: 'change_request_reviewed',
+          }),
+          dedupeKey: `change_request_reviewed:${CHANGE_REQUEST_A_ID}:rejected`,
+        })
+      );
+      expect(mockPrisma.notificationLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          userId: VOLUNTEER_A_ID,
+          cityId: CITY_A_ID,
+          templateKey: 'change_request_reviewed',
+          status: 'sent',
+          dedupeKey: `change_request_reviewed:${CHANGE_REQUEST_A_ID}:rejected`,
+        }),
+      });
+    });
+
+    it('renders change_request_reviewed reject push in English for en requesters', async () => {
+      currentUser = coordinatorA();
+      mockPrisma.elderChangeRequest.findFirstOrThrow.mockResolvedValue(
+        fakeChangeRequest({
+          status: 'rejected',
+          reviewedById: COORDINATOR_A_ID,
+          reviewedAt: new Date('2026-10-31T10:00:00.000Z'),
+          requestedBy: {
+            id: VOLUNTEER_A_ID,
+            firstName: 'Yonatan',
+            lastName: 'Bar',
+            locale: 'en',
+          },
+        })
+      );
+      mockPrisma.pushSubscription.findMany.mockResolvedValue([
+        {
+          id: 'sub-1',
+          userId: VOLUNTEER_A_ID,
+          endpoint: 'https://push.example/holon',
+          p256dh: 'p256dh',
+          auth: 'auth',
+          disabledAt: null,
+        },
+      ]);
+
+      await request(app.getHttpServer())
+        .post(
+          `/api/cities/${CITY_A_ID}/elder-change-requests/${CHANGE_REQUEST_A_ID}/reject`
+        )
+        .send({})
+        .expect(200);
+
+      expect(mockPushProvider.send).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          templateKey: 'change_request_reviewed',
+          title: 'Change request reviewed',
+          body: 'Your change request was reviewed. Status: rejected.',
+          data: expect.objectContaining({ status: 'rejected' }),
+          dedupeKey: `change_request_reviewed:${CHANGE_REQUEST_A_ID}:rejected`,
+        })
+      );
+    });
+
+    it('keeps the rejection when the volunteer has no push subscription', async () => {
+      currentUser = coordinatorA();
+      mockPrisma.elderChangeRequest.findFirstOrThrow.mockResolvedValue(
+        fakeChangeRequest({
+          status: 'rejected',
+          reviewedById: COORDINATOR_A_ID,
+          reviewedAt: new Date('2026-10-31T10:00:00.000Z'),
+        })
+      );
+      mockPrisma.pushSubscription.findMany.mockResolvedValue([]);
+
+      const response = await request(app.getHttpServer())
+        .post(
+          `/api/cities/${CITY_A_ID}/elder-change-requests/${CHANGE_REQUEST_A_ID}/reject`
+        )
+        .send({})
+        .expect(200);
+
+      expect(response.body.status).toBe('rejected');
+      expect(mockPushProvider.send).not.toHaveBeenCalled();
+      expect(mockPrisma.notificationLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          userId: VOLUNTEER_A_ID,
+          templateKey: 'change_request_reviewed',
+          status: 'failed',
+          error: 'notifications.no_subscription',
+          dedupeKey: `change_request_reviewed:${CHANGE_REQUEST_A_ID}:rejected`,
+        }),
+      });
     });
 
     it('forbids a volunteer from rejecting', async () => {
@@ -323,6 +587,7 @@ describe('Elder change requests HTTP authorization', () => {
           `/api/cities/${CITY_A_ID}/elder-change-requests/${CHANGE_REQUEST_A_ID}/reject`
         )
         .expect(403);
+      expect(mockPushProvider.send).not.toHaveBeenCalled();
     });
   });
 });
