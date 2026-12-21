@@ -7,6 +7,14 @@ export class CityVolunteerListItemDto extends CityMembershipRecordDto {
 
   @ApiProperty({
     type: String,
+    example: 'Prefers morning pickups',
+    nullable: true,
+    description: 'Coordinator-only notes. Never shown to volunteers.',
+  })
+  coordinatorNotes!: string | null;
+
+  @ApiProperty({
+    type: String,
     example: 'confirmed',
     enum: ['confirmed', 'declined', 'no_response'],
     nullable: true,

@@ -241,6 +241,11 @@ export interface CityVolunteerListItemDto {
   approvedAt: string | null;
   /** @nullable */
   homeArea: string | null;
+  /**
+   * Coordinator-only notes. Never shown to volunteers.
+   * @nullable
+   */
+  coordinatorNotes: string | null;
   /** @nullable */
   dayResponseStatus: CityVolunteerListItemDtoDayResponseStatus;
   /** @nullable */
@@ -249,6 +254,19 @@ export interface CityVolunteerListItemDto {
 
 export interface CityVolunteersResponseDto {
   volunteers: CityVolunteerListItemDto[];
+}
+
+export interface UpdateVolunteerProfileDto {
+  /**
+   * Volunteer neighborhood only. No exact home address.
+   * @nullable
+   */
+  homeArea?: string | null;
+  /**
+   * Coordinator-only notes. Never shown to volunteers.
+   * @nullable
+   */
+  coordinatorNotes?: string | null;
 }
 
 export type CityMembershipRecordDtoRole = typeof CityMembershipRecordDtoRole[keyof typeof CityMembershipRecordDtoRole];
@@ -3101,6 +3119,300 @@ export function useListCityVolunteers<TData = Awaited<ReturnType<typeof listCity
 
 
 
+/**
+ * @summary Update a volunteer home area (neighborhood only) and coordinator notes
+ */
+export const getUpdateCityVolunteerProfileUrl = (cityId: string,
+    membershipId: string,) => {
+
+
+  
+
+  return `/api/cities/${cityId}/volunteers/${membershipId}`
+}
+
+export const updateCityVolunteerProfile = async (cityId: string,
+    membershipId: string,
+    updateVolunteerProfileDto: UpdateVolunteerProfileDto, options?: RequestInit): Promise<CityVolunteerListItemDto> => {
+  
+  return apiFetch<CityVolunteerListItemDto>(getUpdateCityVolunteerProfileUrl(cityId,membershipId),
+  {      
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      updateVolunteerProfileDto,)
+  }
+);}
+
+
+
+
+export const getUpdateCityVolunteerProfileMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCityVolunteerProfile>>, TError,{cityId: string;membershipId: string;data: UpdateVolunteerProfileDto}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCityVolunteerProfile>>, TError,{cityId: string;membershipId: string;data: UpdateVolunteerProfileDto}, TContext> => {
+
+const mutationKey = ['updateCityVolunteerProfile'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCityVolunteerProfile>>, {cityId: string;membershipId: string;data: UpdateVolunteerProfileDto}> = (props) => {
+          const {cityId,membershipId,data} = props ?? {};
+
+          return  updateCityVolunteerProfile(cityId,membershipId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCityVolunteerProfileMutationResult = NonNullable<Awaited<ReturnType<typeof updateCityVolunteerProfile>>>
+    export type UpdateCityVolunteerProfileMutationBody = UpdateVolunteerProfileDto
+    export type UpdateCityVolunteerProfileMutationError = unknown
+
+    /**
+ * @summary Update a volunteer home area (neighborhood only) and coordinator notes
+ */
+export const useUpdateCityVolunteerProfile = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCityVolunteerProfile>>, TError,{cityId: string;membershipId: string;data: UpdateVolunteerProfileDto}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateCityVolunteerProfile>>,
+        TError,
+        {cityId: string;membershipId: string;data: UpdateVolunteerProfileDto},
+        TContext
+      > => {
+
+      const mutationOptions = getUpdateCityVolunteerProfileMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    
+/**
+ * @summary Pause an active volunteer membership (drops out of assignment pools)
+ */
+export const getPauseCityVolunteerUrl = (cityId: string,
+    membershipId: string,) => {
+
+
+  
+
+  return `/api/cities/${cityId}/volunteers/${membershipId}/pause`
+}
+
+export const pauseCityVolunteer = async (cityId: string,
+    membershipId: string, options?: RequestInit): Promise<CityVolunteerListItemDto> => {
+  
+  return apiFetch<CityVolunteerListItemDto>(getPauseCityVolunteerUrl(cityId,membershipId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getPauseCityVolunteerMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pauseCityVolunteer>>, TError,{cityId: string;membershipId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof pauseCityVolunteer>>, TError,{cityId: string;membershipId: string}, TContext> => {
+
+const mutationKey = ['pauseCityVolunteer'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof pauseCityVolunteer>>, {cityId: string;membershipId: string}> = (props) => {
+          const {cityId,membershipId} = props ?? {};
+
+          return  pauseCityVolunteer(cityId,membershipId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PauseCityVolunteerMutationResult = NonNullable<Awaited<ReturnType<typeof pauseCityVolunteer>>>
+    
+    export type PauseCityVolunteerMutationError = unknown
+
+    /**
+ * @summary Pause an active volunteer membership (drops out of assignment pools)
+ */
+export const usePauseCityVolunteer = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pauseCityVolunteer>>, TError,{cityId: string;membershipId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof pauseCityVolunteer>>,
+        TError,
+        {cityId: string;membershipId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getPauseCityVolunteerMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    
+/**
+ * @summary Reactivate a paused volunteer membership
+ */
+export const getReactivateCityVolunteerUrl = (cityId: string,
+    membershipId: string,) => {
+
+
+  
+
+  return `/api/cities/${cityId}/volunteers/${membershipId}/reactivate`
+}
+
+export const reactivateCityVolunteer = async (cityId: string,
+    membershipId: string, options?: RequestInit): Promise<CityVolunteerListItemDto> => {
+  
+  return apiFetch<CityVolunteerListItemDto>(getReactivateCityVolunteerUrl(cityId,membershipId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getReactivateCityVolunteerMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reactivateCityVolunteer>>, TError,{cityId: string;membershipId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reactivateCityVolunteer>>, TError,{cityId: string;membershipId: string}, TContext> => {
+
+const mutationKey = ['reactivateCityVolunteer'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reactivateCityVolunteer>>, {cityId: string;membershipId: string}> = (props) => {
+          const {cityId,membershipId} = props ?? {};
+
+          return  reactivateCityVolunteer(cityId,membershipId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReactivateCityVolunteerMutationResult = NonNullable<Awaited<ReturnType<typeof reactivateCityVolunteer>>>
+    
+    export type ReactivateCityVolunteerMutationError = unknown
+
+    /**
+ * @summary Reactivate a paused volunteer membership
+ */
+export const useReactivateCityVolunteer = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reactivateCityVolunteer>>, TError,{cityId: string;membershipId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof reactivateCityVolunteer>>,
+        TError,
+        {cityId: string;membershipId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getReactivateCityVolunteerMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    
+/**
+ * @summary Remove an active or paused volunteer membership and revoke their sessions
+ */
+export const getRemoveCityVolunteerUrl = (cityId: string,
+    membershipId: string,) => {
+
+
+  
+
+  return `/api/cities/${cityId}/volunteers/${membershipId}/remove`
+}
+
+export const removeCityVolunteer = async (cityId: string,
+    membershipId: string, options?: RequestInit): Promise<CityVolunteerListItemDto> => {
+  
+  return apiFetch<CityVolunteerListItemDto>(getRemoveCityVolunteerUrl(cityId,membershipId),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
+  }
+);}
+
+
+
+
+export const getRemoveCityVolunteerMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeCityVolunteer>>, TError,{cityId: string;membershipId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof removeCityVolunteer>>, TError,{cityId: string;membershipId: string}, TContext> => {
+
+const mutationKey = ['removeCityVolunteer'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeCityVolunteer>>, {cityId: string;membershipId: string}> = (props) => {
+          const {cityId,membershipId} = props ?? {};
+
+          return  removeCityVolunteer(cityId,membershipId,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveCityVolunteerMutationResult = NonNullable<Awaited<ReturnType<typeof removeCityVolunteer>>>
+    
+    export type RemoveCityVolunteerMutationError = unknown
+
+    /**
+ * @summary Remove an active or paused volunteer membership and revoke their sessions
+ */
+export const useRemoveCityVolunteer = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeCityVolunteer>>, TError,{cityId: string;membershipId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof removeCityVolunteer>>,
+        TError,
+        {cityId: string;membershipId: string},
+        TContext
+      > => {
+
+      const mutationOptions = getRemoveCityVolunteerMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    
 /**
  * @summary List pending join-link memberships waiting for coordinator approval
  */

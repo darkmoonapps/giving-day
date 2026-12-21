@@ -1264,6 +1264,7 @@ describe('CitiesService', () => {
           createdAt: '2026-10-01T09:00:00.000Z',
           approvedAt: '2026-10-01T09:00:00.000Z',
           homeArea: 'North',
+          coordinatorNotes: null,
           dayResponseStatus: null,
           cancelReason: null,
         },
@@ -1370,6 +1371,166 @@ describe('CitiesService', () => {
 
       expect(result.volunteers[0]?.status).toBe('pending');
       expect(result.volunteers[0]?.firstName).toBe('Tamar');
+    });
+  });
+
+  describe('volunteer profile management', () => {
+    const activeYonatan = {
+      id: '66666666-6666-4666-8666-666666666666',
+      cityId: CITY_A_ID,
+      userId: VOLUNTEER_A_ID,
+      role: 'volunteer' as const,
+      status: 'active' as const,
+      inviteId: null,
+      approvedById: COORDINATOR_A_ID,
+      approvedAt: new Date('2026-10-01T09:00:00.000Z'),
+      homeArea: 'North',
+      coordinatorNotes: null,
+      createdAt: new Date('2026-10-01T09:00:00.000Z'),
+      updatedAt: new Date('2026-10-01T09:00:00.000Z'),
+      user: {
+        id: VOLUNTEER_A_ID,
+        firstName: 'Yonatan',
+        lastName: 'Bar',
+        email: 'yonatan.bar@example.com',
+        phone: '+972502222222',
+        archivedAt: null,
+      },
+    };
+
+    it('updates home area and coordinator notes with an audit entry', async () => {
+      mockPrisma.city.findUnique.mockResolvedValue(city);
+      mockPrisma.cityMembership.findFirst.mockResolvedValue(activeYonatan);
+      mockPrisma.cityMembership.update.mockResolvedValue({
+        ...activeYonatan,
+        homeArea: 'Neve Erez',
+        coordinatorNotes: 'Prefers morning pickups',
+      });
+
+      const result = await service.updateVolunteerProfile(
+        CITY_A_ID,
+        activeYonatan.id,
+        {
+          homeArea: 'Neve Erez',
+          coordinatorNotes: 'Prefers morning pickups',
+        },
+        coordinatorA()
+      );
+
+      expect(result).toMatchObject({
+        membershipId: activeYonatan.id,
+        homeArea: 'Neve Erez',
+        coordinatorNotes: 'Prefers morning pickups',
+        status: 'active',
+      });
+      expect(mockAuditLogs.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'membership.update',
+          entity: 'membership',
+          entityId: activeYonatan.id,
+          diff: expect.objectContaining({
+            userId: VOLUNTEER_A_ID,
+            changedFields: 'homeArea,coordinatorNotes',
+            homeArea: 'changed',
+            coordinatorNotes: 'changed',
+          }),
+        }),
+        expect.anything()
+      );
+    });
+
+    it('pauses, reactivates, and removes a volunteer with audits', async () => {
+      mockPrisma.city.findUnique.mockResolvedValue(city);
+      mockPrisma.cityMembership.findFirst.mockResolvedValue(activeYonatan);
+      mockPrisma.cityMembership.update.mockResolvedValue({
+        ...activeYonatan,
+        status: 'paused',
+      });
+
+      const paused = await service.pauseVolunteer(
+        CITY_A_ID,
+        activeYonatan.id,
+        coordinatorA()
+      );
+      expect(paused.status).toBe('paused');
+      expect(mockAuditLogs.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'membership.pause',
+          diff: expect.objectContaining({
+            fromStatus: 'active',
+            toStatus: 'paused',
+          }),
+        }),
+        expect.anything()
+      );
+
+      mockPrisma.cityMembership.findFirst.mockResolvedValue({
+        ...activeYonatan,
+        status: 'paused',
+      });
+      mockPrisma.cityMembership.update.mockResolvedValue({
+        ...activeYonatan,
+        status: 'active',
+      });
+      const reactivated = await service.reactivateVolunteer(
+        CITY_A_ID,
+        activeYonatan.id,
+        coordinatorA()
+      );
+      expect(reactivated.status).toBe('active');
+      expect(mockAuditLogs.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'membership.reactivate',
+        }),
+        expect.anything()
+      );
+
+      mockPrisma.cityMembership.findFirst.mockResolvedValue(activeYonatan);
+      mockPrisma.cityMembership.update.mockResolvedValue({
+        ...activeYonatan,
+        status: 'removed',
+      });
+      mockAuthService.revokeAllUserSessions.mockResolvedValue(undefined);
+      const removed = await service.removeVolunteer(
+        CITY_A_ID,
+        activeYonatan.id,
+        coordinatorA()
+      );
+      expect(removed.status).toBe('removed');
+      expect(mockAuthService.revokeAllUserSessions).toHaveBeenCalledWith(
+        VOLUNTEER_A_ID
+      );
+      expect(mockAuditLogs.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'membership.remove',
+        }),
+        expect.anything()
+      );
+    });
+
+    it('hides another city and forbids volunteers from managing profiles', async () => {
+      await expect(
+        service.updateVolunteerProfile(
+          CITY_A_ID,
+          activeYonatan.id,
+          { homeArea: 'Neve Erez' },
+          coordinatorB()
+        )
+      ).rejects.toBeInstanceOf(NotFoundException);
+      await expect(
+        service.updateVolunteerProfile(
+          CITY_A_ID,
+          activeYonatan.id,
+          { homeArea: 'Neve Erez' },
+          volunteerA()
+        )
+      ).rejects.toBeInstanceOf(NotFoundException);
+      await expect(
+        service.pauseVolunteer(CITY_A_ID, activeYonatan.id, volunteerA())
+      ).rejects.toBeInstanceOf(NotFoundException);
+      await expect(
+        service.removeVolunteer(CITY_A_ID, activeYonatan.id, volunteerA())
+      ).rejects.toBeInstanceOf(NotFoundException);
     });
   });
 });

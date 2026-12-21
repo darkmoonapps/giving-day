@@ -12,6 +12,10 @@ export const AUDIT_ACTIONS = [
   'match.end',
   'membership.approve',
   'membership.reject',
+  'membership.update',
+  'membership.pause',
+  'membership.reactivate',
+  'membership.remove',
   'message_template.upsert',
   'message_template.reset',
 ] as const;

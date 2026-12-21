@@ -9,6 +9,10 @@ export const AUDIT_ACTION_LABEL_KEYS = {
   'match.end': 'audit_action_match_end',
   'membership.approve': 'audit_action_membership_approve',
   'membership.reject': 'audit_action_membership_reject',
+  'membership.update': 'audit_action_membership_update',
+  'membership.pause': 'audit_action_membership_pause',
+  'membership.reactivate': 'audit_action_membership_reactivate',
+  'membership.remove': 'audit_action_membership_remove',
   'message_template.upsert': 'audit_action_message_template_upsert',
   'message_template.reset': 'audit_action_message_template_reset',
 } as const;
