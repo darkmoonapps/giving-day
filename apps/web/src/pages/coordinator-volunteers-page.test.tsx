@@ -3,6 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { clearAccessToken } from '../auth/access-token';
 import { i18n } from '../i18n';
+import { mockEmptyResponse } from '../test/auth-fixtures';
 import { CITY_A_ID, volunteerUser } from '../test/distribution-day-fixtures';
 import { renderApp } from '../test/render';
 import {
@@ -217,6 +218,155 @@ describe('CoordinatorVolunteersPage', () => {
         `volunteer-row-${MEMBERSHIP_YONATAN_ID}`
       );
       expect(within(yonatan).getByText('מושהה')).toBeInTheDocument();
+    });
+  }, 15_000);
+
+  it('saves the volunteer profile when the form is submitted with Enter', async () => {
+    const fetchMock = vi.fn(createVolunteerListFetchMock());
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+
+    renderApp(`/cities/${CITY_A_ID}/volunteers`);
+    await screen.findByTestId(`volunteer-row-${MEMBERSHIP_YONATAN_ID}`);
+
+    await user.click(
+      screen.getByTestId(`manage-volunteer-${MEMBERSHIP_YONATAN_ID}`)
+    );
+    expect(
+      await screen.findByTestId('volunteer-profile-drawer')
+    ).toBeInTheDocument();
+
+    const homeArea = screen.getByTestId('volunteer-home-area');
+    await user.clear(homeArea);
+    await user.type(homeArea, 'Ramat Efal{Enter}');
+
+    await waitFor(() => {
+      expect(
+        fetchMock.mock.calls.some(
+          (call) =>
+            String(call[0]).includes(`/volunteers/${MEMBERSHIP_YONATAN_ID}`) &&
+            (call[1]?.method ?? 'GET').toUpperCase() === 'PATCH'
+        )
+      ).toBe(true);
+    });
+
+    expect(screen.getByTestId('volunteer-profile-drawer')).toBeInTheDocument();
+    expect(
+      screen.getByTestId('coordinator-volunteers-page')
+    ).toBeInTheDocument();
+
+    await waitFor(() => {
+      const yonatan = screen.getByTestId(
+        `volunteer-row-${MEMBERSHIP_YONATAN_ID}`
+      );
+      expect(within(yonatan).getByText('Ramat Efal')).toBeInTheDocument();
+    });
+  }, 15_000);
+
+  it('keeps the drawer in sync after pausing a volunteer filtered as active', async () => {
+    const fetchMock = vi.fn(createVolunteerListFetchMock());
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+
+    renderApp(`/cities/${CITY_A_ID}/volunteers`);
+    await screen.findByTestId(`volunteer-row-${MEMBERSHIP_YONATAN_ID}`);
+
+    await user.selectOptions(
+      screen.getByTestId('volunteer-status-filter'),
+      'active'
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByTestId(`volunteer-row-${MEMBERSHIP_YONATAN_ID}`)
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByTestId(`volunteer-row-${MEMBERSHIP_TAMAR_ID}`)
+      ).not.toBeInTheDocument();
+    });
+
+    await user.click(
+      screen.getByTestId(`manage-volunteer-${MEMBERSHIP_YONATAN_ID}`)
+    );
+    const drawer = await screen.findByTestId('volunteer-profile-drawer');
+    expect(within(drawer).getByText('פעיל')).toBeInTheDocument();
+
+    await user.click(
+      screen.getByTestId(`pause-volunteer-${MEMBERSHIP_YONATAN_ID}`)
+    );
+    await user.click(
+      screen.getByTestId(`confirm-pause-volunteer-${MEMBERSHIP_YONATAN_ID}`)
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.queryByTestId(`volunteer-row-${MEMBERSHIP_YONATAN_ID}`)
+      ).not.toBeInTheDocument();
+    });
+
+    expect(screen.getByTestId('volunteer-profile-drawer')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(
+        within(screen.getByTestId('volunteer-profile-drawer')).getByText(
+          'מושהה'
+        )
+      ).toBeInTheDocument();
+      expect(
+        screen.getByTestId(`reactivate-volunteer-${MEMBERSHIP_YONATAN_ID}`)
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByTestId(`pause-volunteer-${MEMBERSHIP_YONATAN_ID}`)
+      ).not.toBeInTheDocument();
+    });
+  }, 15_000);
+
+  it('clears mutation errors when switching to another volunteer', async () => {
+    const baseFetch = createVolunteerListFetchMock();
+    const fetchMock = vi.fn(
+      async (
+        input: RequestInfo | URL,
+        init?: RequestInit
+      ): Promise<Response> => {
+        const url = String(input);
+        if (url.includes(`/volunteers/${MEMBERSHIP_YONATAN_ID}/pause`)) {
+          return mockEmptyResponse(500);
+        }
+        return baseFetch(input, init);
+      }
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+
+    renderApp(`/cities/${CITY_A_ID}/volunteers`);
+    await screen.findByTestId(`volunteer-row-${MEMBERSHIP_YONATAN_ID}`);
+
+    await user.click(
+      screen.getByTestId(`manage-volunteer-${MEMBERSHIP_YONATAN_ID}`)
+    );
+    await screen.findByTestId('volunteer-profile-drawer');
+
+    await user.click(
+      screen.getByTestId(`pause-volunteer-${MEMBERSHIP_YONATAN_ID}`)
+    );
+    await user.click(
+      screen.getByTestId(`confirm-pause-volunteer-${MEMBERSHIP_YONATAN_ID}`)
+    );
+
+    expect(
+      await screen.findByTestId('pause-volunteer-error')
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByTestId(`manage-volunteer-${MEMBERSHIP_DANA_ID}`)
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('volunteer-profile-name')).toHaveTextContent(
+        'Dana Levi'
+      );
+      expect(
+        screen.queryByTestId('pause-volunteer-error')
+      ).not.toBeInTheDocument();
     });
   }, 15_000);
 });

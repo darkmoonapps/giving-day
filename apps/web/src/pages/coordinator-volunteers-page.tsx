@@ -341,7 +341,8 @@ export function CoordinatorVolunteersPage(): JSX.Element {
                 onClose={() => {
                   setSelectedVolunteer(null);
                 }}
-                onChanged={async () => {
+                onChanged={async (updated) => {
+                  setSelectedVolunteer(updated);
                   await volunteersQuery.refetch();
                 }}
               />
