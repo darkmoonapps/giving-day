@@ -6,6 +6,7 @@ import { i18n } from '../i18n';
 import {
   CITY_A_ID,
   DAY_ID,
+  coordinatorDeliveryNotDelivered,
   coordinatorDeliveryRivkah,
   coordinatorDeliveryUnassigned,
   coordinatorUser,
@@ -62,7 +63,7 @@ describe('CoordinatorDayDashboardPage', () => {
           responses: HOLON_RESPONSES,
           coordinatorDeliveries: [
             coordinatorDeliveryUnassigned,
-            coordinatorDeliveryRivkah,
+            coordinatorDeliveryNotDelivered,
           ],
         })
       )
@@ -99,13 +100,56 @@ describe('CoordinatorDayDashboardPage', () => {
     expect(
       screen.getByTestId('dashboard-stat-not-delivered')
     ).toHaveTextContent('1');
-    expect(screen.getByText('Yonatan Bar')).toBeInTheDocument();
+    expect(
+      screen.getByTestId('dashboard-delivery-progress')
+    ).toBeInTheDocument();
+    expect(
+      screen.getByTestId('dashboard-progress-picked-count')
+    ).toHaveTextContent('4 מתוך 6');
+    expect(
+      screen.getByTestId('dashboard-progress-finalized-count')
+    ).toHaveTextContent('3 מתוך 6');
+    expect(
+      screen.getByRole('progressbar', {
+        name: 'התקדמות איסוף: 4 מתוך 6 חבילות נאספו',
+      })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('progressbar', {
+        name: 'התקדמות מסירה: 3 מתוך 6 חבילות קיבלו סטטוס סופי',
+      })
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('dashboard-progress-picked')).toBeInTheDocument();
+    expect(
+      screen.getByTestId('dashboard-progress-finalized')
+    ).toBeInTheDocument();
+    expect(
+      screen.getByTestId(
+        `not-delivered-row-${coordinatorDeliveryNotDelivered.id}`
+      )
+    ).toBeInTheDocument();
+    expect(
+      screen.getByTestId(
+        `not-delivered-reason-${coordinatorDeliveryNotDelivered.id}`
+      )
+    ).toHaveTextContent('לא בבית');
+    expect(
+      screen.getByTestId(
+        `not-delivered-note-${coordinatorDeliveryNotDelivered.id}`
+      )
+    ).toHaveTextContent('Elder was not home in Holon');
+    expect(screen.getAllByText('Yonatan Bar').length).toBeGreaterThan(0);
     expect(screen.getByText('Dana Levi')).toBeInTheDocument();
     expect(screen.getByText('Maya Cohen')).toBeInTheDocument();
     expect(screen.getByTestId('dashboard-cancel-reason')).toHaveTextContent(
       'Family event in Holon'
     );
     expect(screen.getByText('Yosef Abraham')).toBeInTheDocument();
+    expect(
+      screen.getByTestId(
+        `not-delivered-elder-${coordinatorDeliveryNotDelivered.elder.id}`
+      )
+    ).toHaveTextContent('Rivkah Levi');
     expect(
       await screen.findByTestId('dashboard-live-status')
     ).toBeInTheDocument();
@@ -114,6 +158,33 @@ describe('CoordinatorDayDashboardPage', () => {
     expect(
       await screen.findByTestId('coordinator-deliveries-page')
     ).toBeInTheDocument();
+  });
+
+  it('shows an empty state for not-delivered notes when none exist', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        createDayFetchMock({
+          refresh: 'ok',
+          user: coordinatorUser(),
+          dashboard: holonDayDashboard,
+          responses: HOLON_RESPONSES,
+          coordinatorDeliveries: [
+            coordinatorDeliveryUnassigned,
+            coordinatorDeliveryRivkah,
+          ],
+        })
+      )
+    );
+
+    renderApp(`/cities/${CITY_A_ID}/days/${DAY_ID}/dashboard`);
+
+    expect(
+      await screen.findByTestId('dashboard-not-delivered-empty')
+    ).toBeInTheDocument();
+    expect(
+      screen.getByTestId('dashboard-not-delivered-open-deliveries')
+    ).toHaveAttribute('href', `/cities/${CITY_A_ID}/days/${DAY_ID}/deliveries`);
   });
 
   it('links from the day dashboard to one-time matches', async () => {
@@ -267,6 +338,13 @@ describe('CoordinatorDayDashboardPage', () => {
       await screen.findByTestId('dashboard-stat-volunteers')
     ).toBeInTheDocument();
     expect(screen.getByText('לוח בקרה ליום החלוקה')).toBeInTheDocument();
+    expect(screen.getByText('התקדמות איסוף ומסירה')).toBeInTheDocument();
+    expect(screen.getByText('הערות אי-מסירה')).toBeInTheDocument();
+    expect(
+      screen.getByTestId(
+        `not-delivered-reason-${coordinatorDeliveryNotDelivered.id}`
+      )
+    ).toHaveTextContent('לא בבית');
     expect(document.documentElement.dir).toBe('rtl');
 
     await user.click(screen.getByRole('button', { name: 'English' }));
@@ -275,6 +353,26 @@ describe('CoordinatorDayDashboardPage', () => {
       await screen.findByText('Distribution day dashboard')
     ).toBeInTheDocument();
     expect(screen.getByText('Day hours and notes')).toBeInTheDocument();
+    expect(
+      screen.getByText('Pickup and delivery progress')
+    ).toBeInTheDocument();
+    expect(screen.getByText('Not-delivered notes')).toBeInTheDocument();
+    expect(
+      screen.getByTestId('dashboard-progress-picked-count')
+    ).toHaveTextContent('4 of 6');
+    expect(
+      screen.getByTestId('dashboard-progress-finalized-count')
+    ).toHaveTextContent('3 of 6');
+    expect(
+      screen.getByTestId(
+        `not-delivered-reason-${coordinatorDeliveryNotDelivered.id}`
+      )
+    ).toHaveTextContent('Not home');
+    expect(
+      screen.getByTestId(
+        `not-delivered-note-${coordinatorDeliveryNotDelivered.id}`
+      )
+    ).toHaveTextContent('Elder was not home in Holon');
     expect(document.documentElement.dir).toBe('ltr');
     expect(document.documentElement.lang).toBe('en');
   });
