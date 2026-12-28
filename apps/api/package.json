@@ -46,8 +46,8 @@
     "@eslint/js": "^9.17.0",
     "@nestjs/cli": "^11.0.0",
     "@nestjs/schematics": "^11.0.2",
-    "@nestjs/testing": "^11.2.14",
-    "@swc/core": "^1.16.31",
+    "@nestjs/testing": "^11.2.15",
+    "@swc/core": "^1.16.32",
     "@types/cookie-parser": "^1.4.10",
     "@types/express": "^5.0.0",
     "@types/node": "^22.20.8",
@@ -66,7 +66,7 @@
     "tsconfig-paths": "^4.2.0",
     "tsx": "^4.23.16",
     "typescript": "^5.7.2",
-    "typescript-eslint": "^8.76.0",
+    "typescript-eslint": "^8.77.0",
     "unplugin-swc": "^2.0.0",
     "vitest": "^5.1.2"
   }
