@@ -8,6 +8,7 @@ export const AUDIT_ACTIONS = [
   'delivery.unassign',
   'distribution_day.publish',
   'distribution_day.update',
+  'elder.view_pii',
   'match.create',
   'match.end',
   'membership.approve',
@@ -25,6 +26,7 @@ export const auditActionSchema = z.enum(AUDIT_ACTIONS);
 export const auditEntitySchema = z.enum([
   'delivery',
   'distribution_day',
+  'elder',
   'match',
   'membership',
   'message_template',

@@ -20,6 +20,7 @@ import {
   AbilityFactory,
   type UserWithMemberships,
 } from '../abilities/ability.factory';
+import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { assertCanManageOnCity, assertCanOnCity } from '../cities/city-access';
 import { PrismaService } from '../prisma/prisma.service';
 import type { CreateElderDto } from './dto/create-elder.dto';
@@ -37,7 +38,8 @@ type ElderWithContacts = Elder & { contacts: ElderContact[] };
 export class EldersService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly abilityFactory: AbilityFactory
+    private readonly abilityFactory: AbilityFactory,
+    private readonly auditLogs: AuditLogsService
   ) {}
 
   async list(
@@ -78,7 +80,17 @@ export class EldersService {
     assertCanManageOnCity(ability, 'Elder', cityId);
     await this.requireCity(cityId);
 
-    return this.toDto(await this.requireElder(cityId, elderId));
+    const elder = await this.requireElder(cityId, elderId);
+    await this.auditLogs.record({
+      cityId,
+      actorId: actor.id,
+      action: 'elder.view_pii',
+      entity: 'elder',
+      entityId: elder.id,
+      diff: { source: 'elder_detail' },
+    });
+
+    return this.toDto(elder);
   }
 
   async create(

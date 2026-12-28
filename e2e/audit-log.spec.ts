@@ -4,9 +4,11 @@ import { stubAuthenticatedSession } from './auth-stubs';
 const CITY_A_ID = '11111111-1111-4111-8111-111111111111';
 const ENTRY_NEWER_ID = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 const ENTRY_OLDER_ID = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+const ENTRY_ELDER_VIEW_ID = 'abababab-abab-4aba-8aba-abababababab';
 const ACTOR_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const MEMBERSHIP_ID = '99999999-9999-4999-8999-999999999999';
 const USER_TAMAR_ID = '12121212-1212-4121-8121-121212121212';
+const ELDER_RIVKAH_ID = '13131313-1313-4131-8131-131313131313';
 
 test.describe('Coordinator audit log', () => {
   test('opens Holon audit log from home and toggles English', async ({
@@ -44,6 +46,16 @@ test.describe('Coordinator audit log', () => {
                 at: '2026-11-13T10:00:00.000Z',
               },
               {
+                id: ENTRY_ELDER_VIEW_ID,
+                cityId: CITY_A_ID,
+                actorId: ACTOR_ID,
+                action: 'elder.view_pii',
+                entity: 'elder',
+                entityId: ELDER_RIVKAH_ID,
+                diff: { source: 'elder_detail' },
+                at: '2026-11-13T09:30:00.000Z',
+              },
+              {
                 id: ENTRY_OLDER_ID,
                 cityId: CITY_A_ID,
                 actorId: ACTOR_ID,
@@ -60,7 +72,7 @@ test.describe('Coordinator audit log', () => {
             ],
             page: 1,
             pageSize: 20,
-            total: 2,
+            total: 3,
           }),
         });
       }
@@ -85,6 +97,15 @@ test.describe('Coordinator audit log', () => {
     await expect(
       page.getByTestId(`audit-log-row-${ENTRY_NEWER_ID}`)
     ).toBeVisible();
+    await expect(
+      page.getByTestId(`audit-log-row-${ENTRY_ELDER_VIEW_ID}`)
+    ).toBeVisible();
+    await expect(
+      page.getByTestId(`audit-log-action-${ENTRY_ELDER_VIEW_ID}`)
+    ).toHaveText('צפייה בפרטי מבוגר');
+    await expect(
+      page.getByTestId(`audit-log-entity-${ENTRY_ELDER_VIEW_ID}`)
+    ).toHaveText('מבוגר');
     await expect(page.getByTestId('sort-action')).toBeVisible();
     await expect(page.getByTestId('filter-audit-action')).toBeVisible();
 
@@ -99,9 +120,26 @@ test.describe('Coordinator audit log', () => {
     ).toHaveCount(0);
 
     await page.getByTestId('clear-audit-log-filters').click();
+    await page
+      .getByTestId('filter-audit-action')
+      .selectOption('elder.view_pii');
+    await expect(
+      page.getByTestId(`audit-log-row-${ENTRY_ELDER_VIEW_ID}`)
+    ).toBeVisible();
+    await expect(
+      page.getByTestId(`audit-log-row-${ENTRY_NEWER_ID}`)
+    ).toHaveCount(0);
+
+    await page.getByTestId('clear-audit-log-filters').click();
     await page.getByRole('button', { name: 'English' }).click();
     await expect(
       page.getByTestId(`audit-log-action-${ENTRY_NEWER_ID}`)
     ).toHaveText('Approve join request');
+    await expect(
+      page.getByTestId(`audit-log-action-${ENTRY_ELDER_VIEW_ID}`)
+    ).toHaveText('View elder details');
+    await expect(
+      page.getByTestId(`audit-log-entity-${ENTRY_ELDER_VIEW_ID}`)
+    ).toHaveText('Elder');
   });
 });
