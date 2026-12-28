@@ -23,6 +23,7 @@ import {
 import { StatCard } from '../components/stat-card';
 import { CloseDistributionDayControls } from '../distribution-days/close-distribution-day-controls';
 import { CoordinatorDayDetailsForm } from '../distribution-days/coordinator-day-details-form';
+import { CoordinatorDayMeta } from '../distribution-days/coordinator-day-meta';
 import {
   deliveryProgressFromCounts,
   progressPercent,
@@ -221,6 +222,10 @@ export function CoordinatorDayDashboardPage(): JSX.Element {
                   cityId={cityId}
                   dayId={dayId}
                   day={dayQuery.data}
+                />
+                <CoordinatorDayMeta
+                  internalNotes={dayQuery.data.internalNotes}
+                  addOns={dayQuery.data.addOns}
                 />
               </>
             ) : null}

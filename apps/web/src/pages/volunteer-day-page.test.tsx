@@ -7,14 +7,14 @@ import {
   CITY_A_ID,
   DAY_ID,
   createDayFetchMock,
-  openDay,
+  openDayForVolunteer,
   volunteerDeliveryRivkah,
   volunteerDeliveryYosef,
   volunteerUser,
 } from '../test/distribution-day-fixtures';
 import { renderApp } from '../test/render';
 
-function confirmedDay(): typeof openDay & {
+function confirmedDay(): typeof openDayForVolunteer & {
   myParticipation: {
     id: string;
     cityId: string;
@@ -26,7 +26,7 @@ function confirmedDay(): typeof openDay & {
   };
 } {
   return {
-    ...openDay,
+    ...openDayForVolunteer,
     myParticipation: {
       id: '44444444-4444-4444-8444-444444444444',
       cityId: CITY_A_ID,
@@ -47,6 +47,7 @@ describe('VolunteerDayPage', () => {
         createDayFetchMock({
           refresh: 'ok',
           user: volunteerUser(),
+          day: openDayForVolunteer,
         })
       )
     );
@@ -72,6 +73,7 @@ describe('VolunteerDayPage', () => {
       createDayFetchMock({
         refresh: 'ok',
         user: volunteerUser(),
+        day: openDayForVolunteer,
       })
     );
     vi.stubGlobal('fetch', fetchMock);
@@ -83,6 +85,14 @@ describe('VolunteerDayPage', () => {
     expect(await screen.findByTestId('day-volunteer-notes')).toHaveTextContent(
       'Bring a folding cart'
     );
+    expect(screen.getByText('holiday honey')).toBeInTheDocument();
+    expect(
+      screen.queryByTestId('dashboard-internal-notes')
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId('coordinator-day-meta')
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText('Need extra rice bags')).not.toBeInTheDocument();
     await user.click(await screen.findByTestId('confirm-participation'));
 
     const fireworks = await screen.findByTestId('fireworks-thank-you');
@@ -120,6 +130,7 @@ describe('VolunteerDayPage', () => {
       createDayFetchMock({
         refresh: 'ok',
         user: volunteerUser(),
+        day: openDayForVolunteer,
       })
     );
     vi.stubGlobal('fetch', fetchMock);
