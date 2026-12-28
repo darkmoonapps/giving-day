@@ -4,6 +4,7 @@ import { cleanupOutdatedCaches, precacheAndRoute } from 'workbox-precaching';
 import {
   parseWebPushPayload,
   resolveNotificationClickPath,
+  resolveNotificationDisplay,
 } from './pwa/web-push-notification';
 
 declare let self: ServiceWorkerGlobalScope;
@@ -33,11 +34,8 @@ async function showPushNotification(
   registration: ServiceWorkerRegistration,
   raw: unknown
 ): Promise<void> {
-  const payload = parseWebPushPayload(raw);
-  await registration.showNotification(payload.title, {
-    body: payload.body,
-    data: payload.data,
-  });
+  const display = resolveNotificationDisplay(parseWebPushPayload(raw));
+  await registration.showNotification(display.title, display.options);
 }
 
 async function focusOrOpenApp(path: string): Promise<void> {

@@ -3,10 +3,26 @@
  * ({ title, body, data }) and notification click routing.
  */
 
+/** Matches `manifest.name` / `short_name` in vite.config.ts (PWA branding). */
+export const PWA_APP_NAME = 'יום הנתינה';
+
+/** Matches the primary any-purpose icon under `apps/web/public/`. */
+export const PWA_NOTIFICATION_ICON_PATH = '/icon-192.png';
+
 export interface WebPushNotificationPayload {
   title: string;
   body: string;
   data: Record<string, string>;
+}
+
+export interface WebPushNotificationDisplay {
+  title: string;
+  options: {
+    body: string;
+    data: Record<string, string>;
+    icon: string;
+    badge: string;
+  };
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -44,6 +60,27 @@ export function parseWebPushPayload(raw: unknown): WebPushNotificationPayload {
   }
 
   return { title, body, data };
+}
+
+/**
+ * Build showNotification args: empty/whitespace titles fall back to the PWA
+ * app name; icon/badge use the packaged PWA icon.
+ */
+export function resolveNotificationDisplay(
+  payload: WebPushNotificationPayload
+): WebPushNotificationDisplay {
+  const trimmedTitle = payload.title.trim();
+  const title = trimmedTitle.length > 0 ? trimmedTitle : PWA_APP_NAME;
+
+  return {
+    title,
+    options: {
+      body: payload.body,
+      data: payload.data,
+      icon: PWA_NOTIFICATION_ICON_PATH,
+      badge: PWA_NOTIFICATION_ICON_PATH,
+    },
+  };
 }
 
 /**

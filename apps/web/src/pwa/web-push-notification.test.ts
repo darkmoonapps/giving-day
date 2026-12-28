@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  PWA_APP_NAME,
+  PWA_NOTIFICATION_ICON_PATH,
   parseWebPushPayload,
   resolveNotificationClickPath,
+  resolveNotificationDisplay,
 } from './web-push-notification';
 
 const CITY_A_ID = '11111111-1111-4111-8111-111111111111';
@@ -58,6 +61,52 @@ describe('parseWebPushPayload', () => {
       body: '',
       data: {},
     });
+  });
+});
+
+describe('resolveNotificationDisplay', () => {
+  it('keeps a non-empty title and attaches the PWA icon as icon/badge', () => {
+    expect(
+      resolveNotificationDisplay({
+        title: 'Reminder',
+        body: 'יום הנתינה בחולון',
+        data: { cityId: CITY_A_ID },
+      })
+    ).toEqual({
+      title: 'Reminder',
+      options: {
+        body: 'יום הנתינה בחולון',
+        data: { cityId: CITY_A_ID },
+        icon: PWA_NOTIFICATION_ICON_PATH,
+        badge: PWA_NOTIFICATION_ICON_PATH,
+      },
+    });
+  });
+
+  it('falls back to the PWA app name when title is empty or whitespace', () => {
+    expect(
+      resolveNotificationDisplay({
+        title: '',
+        body: 'Body only',
+        data: {},
+      })
+    ).toEqual({
+      title: PWA_APP_NAME,
+      options: {
+        body: 'Body only',
+        data: {},
+        icon: PWA_NOTIFICATION_ICON_PATH,
+        badge: PWA_NOTIFICATION_ICON_PATH,
+      },
+    });
+
+    expect(
+      resolveNotificationDisplay({
+        title: '   ',
+        body: '',
+        data: {},
+      }).title
+    ).toBe(PWA_APP_NAME);
   });
 });
 
