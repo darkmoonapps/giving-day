@@ -5,6 +5,7 @@ export const AUDIT_ACTION_LABEL_KEYS = {
   'delivery.unassign': 'audit_action_delivery_unassign',
   'distribution_day.publish': 'audit_action_distribution_day_publish',
   'distribution_day.update': 'audit_action_distribution_day_update',
+  'elder.view_pii': 'audit_action_elder_view_pii',
   'match.create': 'audit_action_match_create',
   'match.end': 'audit_action_match_end',
   'membership.approve': 'audit_action_membership_approve',
@@ -20,6 +21,7 @@ export const AUDIT_ACTION_LABEL_KEYS = {
 export const AUDIT_ENTITY_LABEL_KEYS = {
   delivery: 'audit_entity_delivery',
   distribution_day: 'audit_entity_distribution_day',
+  elder: 'audit_entity_elder',
   match: 'audit_entity_match',
   membership: 'audit_entity_membership',
   message_template: 'audit_entity_message_template',

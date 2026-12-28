@@ -6,9 +6,12 @@ import {
 import { Test, TestingModule } from '@nestjs/testing';
 import { Prisma } from '@prisma/client';
 import { AbilityFactory } from '../abilities/ability.factory';
+import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   CITY_A_ID,
+  COORDINATOR_A_ID,
+  SUPER_ADMIN_ID,
   coordinatorA,
   coordinatorB,
   pendingVolunteer,
@@ -64,6 +67,10 @@ describe('EldersService', () => {
     $transaction: vi.fn(),
   };
 
+  const mockAuditLogs = {
+    record: vi.fn().mockResolvedValue(undefined),
+  };
+
   beforeEach(async () => {
     mockPrisma.$transaction.mockImplementation(
       async (callback: (tx: typeof mockPrisma) => Promise<unknown>) =>
@@ -75,6 +82,7 @@ describe('EldersService', () => {
         EldersService,
         AbilityFactory,
         { provide: PrismaService, useValue: mockPrisma },
+        { provide: AuditLogsService, useValue: mockAuditLogs },
       ],
     }).compile();
 
@@ -85,6 +93,7 @@ describe('EldersService', () => {
       async (callback: (tx: typeof mockPrisma) => Promise<unknown>) =>
         callback(mockPrisma)
     );
+    mockAuditLogs.record.mockResolvedValue(undefined);
   });
 
   describe('list', () => {
@@ -153,21 +162,67 @@ describe('EldersService', () => {
   });
 
   describe('get', () => {
-    it('returns one elder including contacts', async () => {
+    it('returns one elder including contacts and audits view_pii', async () => {
       mockPrisma.elder.findFirst.mockResolvedValue(elderA);
 
       const result = await service.get(CITY_A_ID, ELDER_A_ID, coordinatorA());
 
       expect(result.id).toBe(ELDER_A_ID);
       expect(result.contacts[0]?.name).toBe('Contact 1');
+      expect(mockAuditLogs.record).toHaveBeenCalledWith({
+        cityId: CITY_A_ID,
+        actorId: COORDINATOR_A_ID,
+        action: 'elder.view_pii',
+        entity: 'elder',
+        entityId: ELDER_A_ID,
+        diff: { source: 'elder_detail' },
+      });
+      const recordedDiff = mockAuditLogs.record.mock.calls[0]?.[0]?.diff as
+        Record<string, unknown> | undefined;
+      expect(recordedDiff).toEqual({ source: 'elder_detail' });
+      expect(JSON.stringify(recordedDiff)).not.toMatch(
+        /fullName|phone|street|notes|buildingCode|Contact|address/i
+      );
     });
 
-    it('returns 404 when the elder is missing', async () => {
+    it('audits view_pii for a super admin', async () => {
+      mockPrisma.elder.findFirst.mockResolvedValue(elderA);
+
+      await service.get(CITY_A_ID, ELDER_A_ID, superAdmin());
+
+      expect(mockAuditLogs.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          actorId: SUPER_ADMIN_ID,
+          action: 'elder.view_pii',
+          entity: 'elder',
+          entityId: ELDER_A_ID,
+          diff: { source: 'elder_detail' },
+        })
+      );
+    });
+
+    it('does not audit when a volunteer is forbidden', async () => {
+      await expect(
+        service.get(CITY_A_ID, ELDER_A_ID, volunteerA())
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(mockAuditLogs.record).not.toHaveBeenCalled();
+      expect(mockPrisma.elder.findFirst).not.toHaveBeenCalled();
+    });
+
+    it('does not audit when the elder is missing', async () => {
       mockPrisma.elder.findFirst.mockResolvedValue(null);
 
       await expect(
         service.get(CITY_A_ID, ELDER_A_ID, coordinatorA())
       ).rejects.toBeInstanceOf(NotFoundException);
+      expect(mockAuditLogs.record).not.toHaveBeenCalled();
+    });
+
+    it('does not audit when another city is hidden', async () => {
+      await expect(
+        service.get(CITY_A_ID, ELDER_A_ID, coordinatorB())
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(mockAuditLogs.record).not.toHaveBeenCalled();
     });
   });
 
@@ -414,5 +469,6 @@ describe('EldersService', () => {
     const result = await service.get(CITY_A_ID, ELDER_A_ID, coordinatorA());
     expect(result.lat).toBe(32.0114);
     expect(result.lng).toBe(34.7748);
+    expect(mockAuditLogs.record).toHaveBeenCalled();
   });
 });

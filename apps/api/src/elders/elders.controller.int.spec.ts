@@ -12,6 +12,8 @@ import { configureApp } from '../configure-app';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   CITY_A_ID,
+  COORDINATOR_A_ID,
+  SUPER_ADMIN_ID,
   coordinatorA,
   coordinatorB,
   pendingVolunteer,
@@ -44,6 +46,9 @@ describe('Elders HTTP authorization', () => {
     elderContact: {
       createMany: vi.fn().mockResolvedValue({ count: 1 }),
       deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
+    },
+    auditLog: {
+      create: vi.fn().mockResolvedValue({}),
     },
     $transaction: vi.fn(),
     $connect: vi.fn(),
@@ -186,20 +191,75 @@ describe('Elders HTTP authorization', () => {
   });
 
   describe('GET /api/cities/:cityId/elders/:elderId', () => {
-    it('returns one elder for a coordinator', async () => {
+    it('returns one elder for a coordinator and audits view_pii without PII', async () => {
       currentUser = coordinatorA();
       const response = await request(app.getHttpServer())
         .get(`/api/cities/${CITY_A_ID}/elders/${ELDER_A_ID}`)
         .expect(200);
 
       expect(response.body.id).toBe(ELDER_A_ID);
+      expect(mockPrisma.auditLog.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            cityId: CITY_A_ID,
+            actorId: COORDINATOR_A_ID,
+            action: 'elder.view_pii',
+            entity: 'elder',
+            entityId: ELDER_A_ID,
+            diff: { source: 'elder_detail' },
+          }),
+        })
+      );
+      const createArg = mockPrisma.auditLog.create.mock.calls[0]?.[0] as
+        { data?: { diff?: Record<string, unknown> } } | undefined;
+      expect(JSON.stringify(createArg?.data?.diff ?? {})).not.toMatch(
+        /fullName|phone|street|notes|buildingCode|Contact|address/i
+      );
     });
 
-    it('forbids a volunteer', async () => {
+    it('audits view_pii for a super admin', async () => {
+      currentUser = superAdmin();
+      await request(app.getHttpServer())
+        .get(`/api/cities/${CITY_A_ID}/elders/${ELDER_A_ID}`)
+        .expect(200);
+
+      expect(mockPrisma.auditLog.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            actorId: SUPER_ADMIN_ID,
+            action: 'elder.view_pii',
+            entity: 'elder',
+            entityId: ELDER_A_ID,
+            diff: { source: 'elder_detail' },
+          }),
+        })
+      );
+    });
+
+    it('forbids a volunteer and does not audit', async () => {
       currentUser = volunteerA();
       await request(app.getHttpServer())
         .get(`/api/cities/${CITY_A_ID}/elders/${ELDER_A_ID}`)
         .expect(403);
+      expect(mockPrisma.auditLog.create).not.toHaveBeenCalled();
+    });
+
+    it('hides a missing elder and does not audit', async () => {
+      currentUser = coordinatorA();
+      mockPrisma.elder.findFirst.mockResolvedValue(null);
+
+      await request(app.getHttpServer())
+        .get(`/api/cities/${CITY_A_ID}/elders/${ELDER_A_ID}`)
+        .expect(404);
+      expect(mockPrisma.auditLog.create).not.toHaveBeenCalled();
+    });
+
+    it('hides another city from a coordinator and does not audit', async () => {
+      currentUser = coordinatorB();
+      await request(app.getHttpServer())
+        .get(`/api/cities/${CITY_A_ID}/elders/${ELDER_A_ID}`)
+        .expect(404);
+      expect(mockPrisma.auditLog.create).not.toHaveBeenCalled();
     });
   });
 
