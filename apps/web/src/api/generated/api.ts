@@ -425,6 +425,70 @@ export interface PushSubscriptionsResponseDto {
   subscriptions: PushSubscriptionResponseDto[];
 }
 
+export interface NotificationLogRecipientDto {
+  id: string;
+  /** @nullable */
+  firstName: string | null;
+  /** @nullable */
+  lastName: string | null;
+}
+
+export type NotificationLogEntryDtoTemplateKey = typeof NotificationLogEntryDtoTemplateKey[keyof typeof NotificationLogEntryDtoTemplateKey];
+
+
+// eslint-disable-next-line @typescript-eslint/no-redeclare
+export const NotificationLogEntryDtoTemplateKey = {
+  day_invite: 'day_invite',
+  confirm_reminder: 'confirm_reminder',
+  unpicked_warning: 'unpicked_warning',
+  final_status_reminder: 'final_status_reminder',
+  reassigned: 'reassigned',
+  change_request_reviewed: 'change_request_reviewed',
+  membership_approved: 'membership_approved',
+} as const;
+
+export type NotificationLogEntryDtoChannel = typeof NotificationLogEntryDtoChannel[keyof typeof NotificationLogEntryDtoChannel];
+
+
+// eslint-disable-next-line @typescript-eslint/no-redeclare
+export const NotificationLogEntryDtoChannel = {
+  push: 'push',
+} as const;
+
+export type NotificationLogEntryDtoStatus = typeof NotificationLogEntryDtoStatus[keyof typeof NotificationLogEntryDtoStatus];
+
+
+// eslint-disable-next-line @typescript-eslint/no-redeclare
+export const NotificationLogEntryDtoStatus = {
+  sent: 'sent',
+  failed: 'failed',
+  clicked: 'clicked',
+} as const;
+
+export interface NotificationLogEntryDto {
+  id: string;
+  cityId: string;
+  userId: string;
+  recipient: NotificationLogRecipientDto;
+  templateKey: NotificationLogEntryDtoTemplateKey;
+  channel: NotificationLogEntryDtoChannel;
+  /** @nullable */
+  dayId: string | null;
+  /** @nullable */
+  deliveryId: string | null;
+  status: NotificationLogEntryDtoStatus;
+  /** @nullable */
+  error: string | null;
+  sentAt: string;
+}
+
+export interface CityNotificationLogsResponseDto {
+  entries: NotificationLogEntryDto[];
+  page: number;
+  pageSize: number;
+  total: number;
+}
+
 export interface ConfirmRemindersJobResultDto {
   attempted: number;
   sent: number;
@@ -1481,6 +1545,39 @@ export type ListCityAuditLogsParams = {
 pageSize?: number;
 page?: number;
 };
+
+export type ListCityNotificationLogsParams = {
+status?: ListCityNotificationLogsStatus;
+templateKey?: ListCityNotificationLogsTemplateKey;
+userId?: string;
+dayId?: string;
+pageSize?: number;
+page?: number;
+};
+
+export type ListCityNotificationLogsStatus = typeof ListCityNotificationLogsStatus[keyof typeof ListCityNotificationLogsStatus];
+
+
+// eslint-disable-next-line @typescript-eslint/no-redeclare
+export const ListCityNotificationLogsStatus = {
+  sent: 'sent',
+  failed: 'failed',
+  clicked: 'clicked',
+} as const;
+
+export type ListCityNotificationLogsTemplateKey = typeof ListCityNotificationLogsTemplateKey[keyof typeof ListCityNotificationLogsTemplateKey];
+
+
+// eslint-disable-next-line @typescript-eslint/no-redeclare
+export const ListCityNotificationLogsTemplateKey = {
+  day_invite: 'day_invite',
+  confirm_reminder: 'confirm_reminder',
+  unpicked_warning: 'unpicked_warning',
+  final_status_reminder: 'final_status_reminder',
+  reassigned: 'reassigned',
+  change_request_reviewed: 'change_request_reviewed',
+  membership_approved: 'membership_approved',
+} as const;
 
 export type ListCityEldersParams = {
 includeArchived?: boolean;
@@ -4293,6 +4390,122 @@ export const useDeletePushSubscription = <TError = unknown,
       return useMutation(mutationOptions, queryClient);
     }
     
+/**
+ * @summary List city notification log entries for coordinators (newest first, paged, filterable)
+ */
+export const getListCityNotificationLogsUrl = (cityId: string,
+    params?: ListCityNotificationLogsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/cities/${cityId}/notification-logs?${stringifiedParams}` : `/api/cities/${cityId}/notification-logs`
+}
+
+export const listCityNotificationLogs = async (cityId: string,
+    params?: ListCityNotificationLogsParams, options?: RequestInit): Promise<CityNotificationLogsResponseDto> => {
+  
+  return apiFetch<CityNotificationLogsResponseDto>(getListCityNotificationLogsUrl(cityId,params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getListCityNotificationLogsQueryKey = (cityId?: string,
+    params?: ListCityNotificationLogsParams,) => {
+    return [
+    `/api/cities/${cityId}/notification-logs`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getListCityNotificationLogsQueryOptions = <TData = Awaited<ReturnType<typeof listCityNotificationLogs>>, TError = unknown>(cityId: string,
+    params?: ListCityNotificationLogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCityNotificationLogs>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCityNotificationLogsQueryKey(cityId,params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCityNotificationLogs>>> = ({ signal }) => listCityNotificationLogs(cityId,params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(cityId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCityNotificationLogs>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListCityNotificationLogsQueryResult = NonNullable<Awaited<ReturnType<typeof listCityNotificationLogs>>>
+export type ListCityNotificationLogsQueryError = unknown
+
+
+export function useListCityNotificationLogs<TData = Awaited<ReturnType<typeof listCityNotificationLogs>>, TError = unknown>(
+ cityId: string,
+    params: undefined |  ListCityNotificationLogsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCityNotificationLogs>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCityNotificationLogs>>,
+          TError,
+          Awaited<ReturnType<typeof listCityNotificationLogs>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListCityNotificationLogs<TData = Awaited<ReturnType<typeof listCityNotificationLogs>>, TError = unknown>(
+ cityId: string,
+    params?: ListCityNotificationLogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCityNotificationLogs>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCityNotificationLogs>>,
+          TError,
+          Awaited<ReturnType<typeof listCityNotificationLogs>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListCityNotificationLogs<TData = Awaited<ReturnType<typeof listCityNotificationLogs>>, TError = unknown>(
+ cityId: string,
+    params?: ListCityNotificationLogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCityNotificationLogs>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List city notification log entries for coordinators (newest first, paged, filterable)
+ */
+
+export function useListCityNotificationLogs<TData = Awaited<ReturnType<typeof listCityNotificationLogs>>, TError = unknown>(
+ cityId: string,
+    params?: ListCityNotificationLogsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCityNotificationLogs>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListCityNotificationLogsQueryOptions(cityId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+
 /**
  * Free-tier friendly cron endpoint. Protect with CRON_SECRET via Authorization: Bearer or X-Cron-Secret. Safe to call repeatedly; NotificationLog.dedupeKey prevents duplicate pushes.
  * @summary Send idempotent confirmation-reminder pushes to non-responding volunteers

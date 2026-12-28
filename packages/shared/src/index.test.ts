@@ -26,6 +26,7 @@ import {
   createPermanentMatchSchema,
   cityAuditLogsResponseSchema,
   listCityAuditLogsQuerySchema,
+  listCityNotificationLogsQuerySchema,
   SENTRY_SEND_DEFAULT_PII,
   templateKeySchema,
 } from './index';
@@ -168,6 +169,7 @@ describe('shared public exports', () => {
         total: 0,
       }).total
     ).toBe(0);
+    expect(listCityNotificationLogsQuerySchema.parse({}).page).toBe(1);
     expect(
       createSentryInitConfig(
         'https://examplePublicKey@o0.ingest.de.sentry.io/0'

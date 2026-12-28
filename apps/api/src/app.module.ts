@@ -13,6 +13,7 @@ import { EventsModule } from './events/events.module';
 import { JobsModule } from './jobs/jobs.module';
 import { MatchesModule } from './matches/matches.module';
 import { MessageTemplatesModule } from './message-templates/message-templates.module';
+import { NotificationLogsModule } from './notification-logs/notification-logs.module';
 import { NotificationsModule } from './notifications/notifications.module';
 
 @Module({
@@ -23,6 +24,7 @@ import { NotificationsModule } from './notifications/notifications.module';
     AuthModule,
     CitiesModule,
     NotificationsModule,
+    NotificationLogsModule,
     JobsModule,
     MessageTemplatesModule,
     EventsModule,

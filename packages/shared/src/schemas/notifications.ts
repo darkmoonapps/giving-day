@@ -56,6 +56,51 @@ export const confirmRemindersJobResultSchema =
 export const pickupStatusRemindersJobResultSchema =
   confirmRemindersJobResultSchema;
 
+export const NOTIFICATION_LOG_PAGE_SIZE_DEFAULT = 20;
+export const NOTIFICATION_LOG_PAGE_SIZE_MAX = 50;
+
+/** Coordinator-safe recipient summary — id and name only, no phone/email/tokens. */
+export const notificationLogRecipientSchema = z.object({
+  id: z.string().uuid(),
+  firstName: z.string().nullable(),
+  lastName: z.string().nullable(),
+});
+
+export const notificationLogEntrySchema = z.object({
+  id: z.string().uuid(),
+  cityId: z.string().uuid(),
+  userId: z.string().uuid(),
+  recipient: notificationLogRecipientSchema,
+  templateKey: templateKeySchema,
+  channel: notificationChannelSchema,
+  dayId: z.string().uuid().nullable(),
+  deliveryId: z.string().uuid().nullable(),
+  status: notificationStatusSchema,
+  error: z.string().nullable(),
+  sentAt: z.string().datetime(),
+});
+
+export const listCityNotificationLogsQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(NOTIFICATION_LOG_PAGE_SIZE_MAX)
+    .default(NOTIFICATION_LOG_PAGE_SIZE_DEFAULT),
+  dayId: z.string().uuid().optional(),
+  userId: z.string().uuid().optional(),
+  templateKey: templateKeySchema.optional(),
+  status: notificationStatusSchema.optional(),
+});
+
+export const cityNotificationLogsResponseSchema = z.object({
+  entries: z.array(notificationLogEntrySchema),
+  page: z.number().int().min(1),
+  pageSize: z.number().int().min(1).max(NOTIFICATION_LOG_PAGE_SIZE_MAX),
+  total: z.number().int().min(0),
+});
+
 export type TemplateKey = z.infer<typeof templateKeySchema>;
 export type NotificationChannel = z.infer<typeof notificationChannelSchema>;
 export type NotificationStatus = z.infer<typeof notificationStatusSchema>;
@@ -75,4 +120,14 @@ export type ConfirmRemindersJobResult = z.infer<
 >;
 export type PickupStatusRemindersJobResult = z.infer<
   typeof pickupStatusRemindersJobResultSchema
+>;
+export type NotificationLogRecipient = z.infer<
+  typeof notificationLogRecipientSchema
+>;
+export type NotificationLogEntry = z.infer<typeof notificationLogEntrySchema>;
+export type ListCityNotificationLogsQuery = z.infer<
+  typeof listCityNotificationLogsQuerySchema
+>;
+export type CityNotificationLogsResponse = z.infer<
+  typeof cityNotificationLogsResponseSchema
 >;

@@ -19,6 +19,7 @@ export type CityOwnedSubject =
   | 'ElderChangeRequest'
   | 'Match'
   | 'MessageTemplate'
+  | 'NotificationLog'
   | 'AuditLog';
 
 export function assertCanOnCity(
