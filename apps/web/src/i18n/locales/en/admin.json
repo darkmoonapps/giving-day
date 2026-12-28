@@ -55,6 +55,7 @@
   "filter_notification_template": "Filter by template",
   "filter_notification_status": "Filter by status",
   "filter_uuid_placeholder": "UUID",
+  "filter_uuid_invalid": "Enter a valid UUID",
   "audit_action_delivery_assign": "Assign delivery",
   "audit_action_delivery_unassign": "Unassign delivery",
   "audit_action_distribution_day_publish": "Publish distribution day",

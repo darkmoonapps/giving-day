@@ -51,6 +51,12 @@ describe('CoordinatorNotificationLogsPage', () => {
       screen.getByTestId(`notification-log-status-${NOTIFICATION_LOG_NEWER_ID}`)
     ).toHaveTextContent('נשלח');
     expect(
+      screen.getByTestId(`notification-log-status-${NOTIFICATION_LOG_OLDER_ID}`)
+    ).toHaveTextContent('נכשל');
+    expect(
+      screen.getByTestId(`notification-log-error-${NOTIFICATION_LOG_OLDER_ID}`)
+    ).toHaveTextContent('push endpoint gone');
+    expect(
       screen.getByTestId(`notification-log-day-${NOTIFICATION_LOG_NEWER_ID}`)
     ).toHaveTextContent(DAY_ID);
     expect(
@@ -112,6 +118,115 @@ describe('CoordinatorNotificationLogsPage', () => {
       const latest = requestedUrls.at(-1) ?? '';
       expect(latest.includes('templateKey=')).toBe(false);
       expect(latest.includes('status=')).toBe(false);
+    });
+  });
+
+  it('keeps filters mounted while a filter refetch runs', async () => {
+    let listCalls = 0;
+    let releaseSecondFetch: (() => void) | undefined;
+    const baseFetch = createNotificationLogFetchMock();
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        const method = init?.method ?? 'GET';
+        const isLogsRequest =
+          method === 'GET' &&
+          /\/api\/cities\/[^/]+\/notification-logs/.test(url);
+
+        if (isLogsRequest) {
+          listCalls += 1;
+          if (listCalls > 1) {
+            await new Promise<void>((resolve) => {
+              releaseSecondFetch = resolve;
+            });
+          }
+        }
+
+        return baseFetch(input, init);
+      })
+    );
+    const user = userEvent.setup();
+
+    renderApp(`/cities/${CITY_A_ID}/notification-logs`);
+
+    expect(
+      await screen.findByTestId('notification-log-filters')
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByTestId('notification-log-table')
+    ).toBeInTheDocument();
+
+    await user.selectOptions(
+      screen.getByTestId('filter-notification-status'),
+      'failed'
+    );
+
+    await waitFor(() => {
+      expect(listCalls).toBeGreaterThan(1);
+      expect(releaseSecondFetch).toBeDefined();
+    });
+
+    expect(screen.getByTestId('notification-log-filters')).toBeInTheDocument();
+    expect(
+      screen.getByTestId('filter-notification-status')
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId('loading-indicator')).not.toBeInTheDocument();
+
+    releaseSecondFetch?.();
+
+    await waitFor(() => {
+      expect(
+        screen.getByTestId('clear-notification-log-filters')
+      ).toBeInTheDocument();
+    });
+  });
+
+  it('shows an inline UUID error and does not treat partial ids as active', async () => {
+    const requestedUrls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        createNotificationLogFetchMock({
+          onListNotificationLogs: (url) => {
+            requestedUrls.push(url);
+          },
+        })
+      )
+    );
+    const user = userEvent.setup();
+
+    renderApp(`/cities/${CITY_A_ID}/notification-logs`);
+
+    expect(
+      await screen.findByTestId('notification-log-filters')
+    ).toBeInTheDocument();
+
+    const dayIdInput = screen.getByTestId('filter-notification-day-id');
+    await user.type(dayIdInput, 'partial-id');
+
+    expect(await screen.findByText('נא להזין UUID תקין')).toBeInTheDocument();
+    expect(
+      screen.queryByTestId('clear-notification-log-filters')
+    ).not.toBeInTheDocument();
+
+    await waitFor(() => {
+      const latest = requestedUrls.at(-1) ?? '';
+      expect(latest.includes('dayId=')).toBe(false);
+    });
+
+    await user.clear(dayIdInput);
+    await user.type(dayIdInput, DAY_ID);
+
+    await waitFor(() => {
+      expect(screen.queryByText('נא להזין UUID תקין')).not.toBeInTheDocument();
+      expect(
+        screen.getByTestId('clear-notification-log-filters')
+      ).toBeInTheDocument();
+      expect(requestedUrls.some((url) => url.includes(`dayId=${DAY_ID}`))).toBe(
+        true
+      );
     });
   });
 

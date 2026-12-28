@@ -32,12 +32,30 @@ export const NOTIFICATION_TEMPLATE_FILTER_OPTIONS: readonly TemplateKey[] = [
 export const NOTIFICATION_STATUS_FILTER_OPTIONS: readonly NotificationStatus[] =
   ['sent', 'failed', 'clicked'];
 
+export function isNotificationTemplateFilter(
+  value: string
+): value is '' | TemplateKey {
+  return (
+    value === '' ||
+    (NOTIFICATION_TEMPLATE_FILTER_OPTIONS as readonly string[]).includes(value)
+  );
+}
+
+export function isNotificationStatusFilter(
+  value: string
+): value is '' | NotificationStatus {
+  return (
+    value === '' ||
+    (NOTIFICATION_STATUS_FILTER_OPTIONS as readonly string[]).includes(value)
+  );
+}
+
 export function hasActiveNotificationLogFilters(
   filters: NotificationLogListFilters
 ): boolean {
   return (
-    filters.dayId.trim().length > 0 ||
-    filters.userId.trim().length > 0 ||
+    isUuid(filters.dayId.trim()) ||
+    isUuid(filters.userId.trim()) ||
     filters.templateKey.length > 0 ||
     filters.status.length > 0
   );

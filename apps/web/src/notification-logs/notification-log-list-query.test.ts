@@ -4,6 +4,8 @@ import { NOTIFICATION_USER_YONATAN_ID } from '../test/notification-log-fixtures'
 import {
   EMPTY_NOTIFICATION_LOG_FILTERS,
   hasActiveNotificationLogFilters,
+  isNotificationStatusFilter,
+  isNotificationTemplateFilter,
   notificationLogListParams,
 } from './notification-log-list-query';
 
@@ -20,7 +22,34 @@ describe('hasActiveNotificationLogFilters', () => {
     ).toBe(false);
   });
 
-  it('is true when any filter is set', () => {
+  it('ignores partial or invalid UUID ids as active filters', () => {
+    expect(
+      hasActiveNotificationLogFilters({
+        ...EMPTY_NOTIFICATION_LOG_FILTERS,
+        dayId: 'partial',
+      })
+    ).toBe(false);
+    expect(
+      hasActiveNotificationLogFilters({
+        ...EMPTY_NOTIFICATION_LOG_FILTERS,
+        userId: 'not-a-uuid',
+      })
+    ).toBe(false);
+  });
+
+  it('is true when a valid UUID id or another filter is set', () => {
+    expect(
+      hasActiveNotificationLogFilters({
+        ...EMPTY_NOTIFICATION_LOG_FILTERS,
+        dayId: DAY_ID,
+      })
+    ).toBe(true);
+    expect(
+      hasActiveNotificationLogFilters({
+        ...EMPTY_NOTIFICATION_LOG_FILTERS,
+        userId: NOTIFICATION_USER_YONATAN_ID,
+      })
+    ).toBe(true);
     expect(
       hasActiveNotificationLogFilters({
         ...EMPTY_NOTIFICATION_LOG_FILTERS,
@@ -33,6 +62,20 @@ describe('hasActiveNotificationLogFilters', () => {
         templateKey: 'day_invite',
       })
     ).toBe(true);
+  });
+});
+
+describe('notification filter type guards', () => {
+  it('accepts empty and known template keys', () => {
+    expect(isNotificationTemplateFilter('')).toBe(true);
+    expect(isNotificationTemplateFilter('day_invite')).toBe(true);
+    expect(isNotificationTemplateFilter('not-a-template')).toBe(false);
+  });
+
+  it('accepts empty and known statuses', () => {
+    expect(isNotificationStatusFilter('')).toBe(true);
+    expect(isNotificationStatusFilter('failed')).toBe(true);
+    expect(isNotificationStatusFilter('queued')).toBe(false);
   });
 });
 

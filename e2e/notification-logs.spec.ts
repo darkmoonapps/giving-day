@@ -124,6 +124,9 @@ test.describe('Coordinator notification logs', () => {
     ).toHaveText('Confirmation reminder');
     await expect(
       page.getByTestId(`notification-log-status-${LOG_OLDER_ID}`)
-    ).toHaveText('Failed');
+    ).toContainText('Failed');
+    await expect(
+      page.getByTestId(`notification-log-error-${LOG_OLDER_ID}`)
+    ).toHaveText('push endpoint gone');
   });
 });

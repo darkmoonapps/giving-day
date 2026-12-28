@@ -1,9 +1,5 @@
 import { Group, NativeSelect, Stack, TextInput } from '@mantine/core';
-import {
-  getActiveCoordinatorCities,
-  type NotificationStatus,
-  type TemplateKey,
-} from '@giving-day/shared';
+import { getActiveCoordinatorCities } from '@giving-day/shared';
 import {
   AppAlert,
   AppButton,
@@ -11,6 +7,7 @@ import {
   AppTitle,
   LoadingState,
 } from '@giving-day/ui';
+import { keepPreviousData } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -26,11 +23,24 @@ import {
   NOTIFICATION_STATUS_FILTER_OPTIONS,
   NOTIFICATION_TEMPLATE_FILTER_OPTIONS,
   hasActiveNotificationLogFilters,
+  isNotificationStatusFilter,
+  isNotificationTemplateFilter,
   notificationLogListParams,
   type NotificationLogListFilters,
 } from '../notification-logs/notification-log-list-query';
 
 const PAGE_SIZE = 20;
+
+function uuidFilterError(
+  value: string,
+  invalidMessage: string
+): string | undefined {
+  const trimmed = value.trim();
+  if (trimmed.length === 0 || isUuid(trimmed)) {
+    return undefined;
+  }
+  return invalidMessage;
+}
 
 export function CoordinatorNotificationLogsPage(): JSX.Element {
   const { cityId } = useParams();
@@ -52,17 +62,22 @@ export function CoordinatorNotificationLogsPage(): JSX.Element {
   );
 
   const logsQuery = useListCityNotificationLogs(cityId ?? '', listParams, {
-    query: { enabled: allowed },
+    query: {
+      enabled: allowed,
+      placeholderData: keepPreviousData,
+    },
   });
 
   const data = logsQuery.data;
-  const loading = logsQuery.isLoading || data === undefined;
+  const loading = logsQuery.isPending && data === undefined;
   const failed = !allowed || logsQuery.isError || !validId;
   const totalPages =
     data === undefined || data.pageSize === 0
       ? 1
       : Math.max(1, Math.ceil(data.total / data.pageSize));
   const filtersActive = hasActiveNotificationLogFilters(filters);
+  const dayIdError = uuidFilterError(filters.dayId, t('filter_uuid_invalid'));
+  const userIdError = uuidFilterError(filters.userId, t('filter_uuid_invalid'));
 
   const updateFilter = <K extends keyof NotificationLogListFilters>(
     key: K,
@@ -124,6 +139,7 @@ export function CoordinatorNotificationLogsPage(): JSX.Element {
                   data-testid="filter-notification-day-id"
                   value={filters.dayId}
                   placeholder={t('filter_uuid_placeholder')}
+                  error={dayIdError}
                   onChange={(event) => {
                     updateFilter('dayId', event.currentTarget.value);
                   }}
@@ -136,6 +152,7 @@ export function CoordinatorNotificationLogsPage(): JSX.Element {
                   data-testid="filter-notification-user-id"
                   value={filters.userId}
                   placeholder={t('filter_uuid_placeholder')}
+                  error={userIdError}
                   onChange={(event) => {
                     updateFilter('userId', event.currentTarget.value);
                   }}
@@ -154,10 +171,10 @@ export function CoordinatorNotificationLogsPage(): JSX.Element {
                     })),
                   ]}
                   onChange={(event) => {
-                    updateFilter(
-                      'templateKey',
-                      event.currentTarget.value as '' | TemplateKey
-                    );
+                    const value = event.currentTarget.value;
+                    if (isNotificationTemplateFilter(value)) {
+                      updateFilter('templateKey', value);
+                    }
                   }}
                 />
                 <NativeSelect
@@ -174,10 +191,10 @@ export function CoordinatorNotificationLogsPage(): JSX.Element {
                     })),
                   ]}
                   onChange={(event) => {
-                    updateFilter(
-                      'status',
-                      event.currentTarget.value as '' | NotificationStatus
-                    );
+                    const value = event.currentTarget.value;
+                    if (isNotificationStatusFilter(value)) {
+                      updateFilter('status', value);
+                    }
                   }}
                 />
               </Group>

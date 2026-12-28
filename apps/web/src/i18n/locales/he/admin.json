@@ -55,6 +55,7 @@
   "filter_notification_template": "סינון לפי תבנית",
   "filter_notification_status": "סינון לפי סטטוס",
   "filter_uuid_placeholder": "UUID",
+  "filter_uuid_invalid": "נא להזין UUID תקין",
   "audit_action_delivery_assign": "שיבוץ משלוח",
   "audit_action_delivery_unassign": "ביטול שיבוץ משלוח",
   "audit_action_distribution_day_publish": "פרסום יום חלוקה",
