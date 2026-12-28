@@ -9,6 +9,7 @@ import {
   getGetDistributionDayQueryKey,
   getListDistributionDaysQueryKey,
   useCloseDistributionDay,
+  type DistributionDayResponseDtoStatus,
 } from '../api/generated/api';
 import { useLanguage } from '../i18n/use-language';
 import {
@@ -26,7 +27,7 @@ export function CloseDistributionDayControls({
 }: {
   cityId: string;
   dayId: string;
-  status: string;
+  status: DistributionDayResponseDtoStatus;
   closedAt: string | null;
 }): JSX.Element | null {
   const { t } = useTranslation('admin');
@@ -88,23 +89,11 @@ export function CloseDistributionDayControls({
     <Stack gap="sm" data-testid="close-day-controls">
       {closed ? (
         <Group gap="sm" wrap="wrap">
-          <AppBadge
-            color="gray"
-            variant="light"
-            data-testid="day-closed-badge"
-            aria-label={t('close_day_closed_badge')}
-          >
+          <AppBadge color="gray" variant="light" data-testid="day-closed-badge">
             {t('close_day_closed_badge')}
           </AppBadge>
           {closedAt !== null ? (
-            <AppText
-              c="dimmed"
-              size="sm"
-              data-testid="day-closed-at"
-              aria-label={t('close_day_closed_at', {
-                when: formatClosedAt(closedAt, language),
-              })}
-            >
+            <AppText c="dimmed" size="sm" data-testid="day-closed-at">
               {t('close_day_closed_at', {
                 when: formatClosedAt(closedAt, language),
               })}
@@ -116,7 +105,6 @@ export function CloseDistributionDayControls({
           color="red"
           variant="light"
           data-testid="close-day-button"
-          aria-label={t('close_day_button')}
           onClick={() => {
             closeMutation.reset();
             setConfirmOpen(true);
@@ -163,7 +151,6 @@ export function CloseDistributionDayControls({
               color="red"
               data-testid="close-day-confirm"
               loading={closeMutation.isPending}
-              aria-label={t('close_day_confirm')}
               onClick={() => {
                 closeMutation.mutate({ cityId, dayId });
               }}

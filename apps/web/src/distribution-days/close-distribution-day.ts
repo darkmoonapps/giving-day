@@ -1,14 +1,22 @@
+import { DistributionDayResponseDtoStatus } from '../api/generated/api';
 import { ApiError } from '../api/mutator';
 
 /** Matches API `CLOSEABLE_STATUSES` for POST .../close. */
-const CLOSEABLE_STATUSES = new Set(['published', 'in_progress']);
+const CLOSEABLE_STATUSES = new Set<DistributionDayResponseDtoStatus>([
+  DistributionDayResponseDtoStatus.published,
+  DistributionDayResponseDtoStatus.in_progress,
+]);
 
-export function isCloseableDayStatus(status: string): boolean {
+export function isCloseableDayStatus(
+  status: DistributionDayResponseDtoStatus
+): boolean {
   return CLOSEABLE_STATUSES.has(status);
 }
 
-export function isClosedDayStatus(status: string): boolean {
-  return status === 'closed';
+export function isClosedDayStatus(
+  status: DistributionDayResponseDtoStatus
+): boolean {
+  return status === DistributionDayResponseDtoStatus.closed;
 }
 
 export function formatClosedAt(iso: string, language: string): string {
