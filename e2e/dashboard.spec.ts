@@ -52,7 +52,9 @@ test.describe('Coordinator distribution-day dashboard', () => {
           id: '16161616-1616-4161-8161-161616161616',
           cityId: CITY_A_ID,
           dayId: DAY_ID,
-          status: 'assigned',
+          status: 'not_delivered',
+          note: 'Elder was not home in Holon',
+          notDeliveredReason: 'not_home',
           volunteerId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
           matchId: '14141414-1414-4141-8141-141414141414',
           assignedAt: '2026-10-28T09:00:00.000Z',
@@ -117,7 +119,31 @@ test.describe('Coordinator distribution-day dashboard', () => {
     await expect(page.getByTestId('dashboard-stat-declined')).toContainText(
       '1'
     );
-    await expect(page.getByText('Yonatan Bar')).toBeVisible();
+    await expect(page.getByTestId('dashboard-delivery-progress')).toBeVisible();
+    await expect(
+      page.getByTestId('dashboard-progress-picked-count')
+    ).toHaveText('3 מתוך 5');
+    await expect(
+      page.getByTestId('dashboard-progress-finalized-count')
+    ).toHaveText('2 מתוך 5');
+    await expect(
+      page.getByTestId(
+        'not-delivered-reason-16161616-1616-4161-8161-161616161616'
+      )
+    ).toHaveText('לא בבית');
+    await expect(
+      page.getByTestId(
+        'not-delivered-note-16161616-1616-4161-8161-161616161616'
+      )
+    ).toHaveText('Elder was not home in Holon');
+    await expect(
+      page.getByTestId(
+        'not-delivered-volunteer-bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+      )
+    ).toHaveText('Yonatan Bar');
+    await expect(
+      page.getByTestId('volunteer-link-bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb')
+    ).toHaveText('Yonatan Bar');
     await expect(page.getByText('Dana Levi')).toBeVisible();
     await expect(page.getByText('Maya Cohen')).toBeVisible();
     await expect(page.getByTestId('dashboard-cancel-reason')).toHaveText(
@@ -130,6 +156,24 @@ test.describe('Coordinator distribution-day dashboard', () => {
     await expect(page.getByTestId('coordinator-dashboard-page')).toContainText(
       'Distribution day dashboard'
     );
+    await expect(page.getByText('Pickup and delivery progress')).toBeVisible();
+    await expect(page.getByText('Not-delivered notes')).toBeVisible();
+    await expect(
+      page.getByTestId('dashboard-progress-picked-count')
+    ).toHaveText('3 of 5');
+    await expect(
+      page.getByTestId('dashboard-progress-finalized-count')
+    ).toHaveText('2 of 5');
+    await expect(
+      page.getByTestId(
+        'not-delivered-reason-16161616-1616-4161-8161-161616161616'
+      )
+    ).toHaveText('Not home');
+    await expect(
+      page.getByTestId(
+        'not-delivered-note-16161616-1616-4161-8161-161616161616'
+      )
+    ).toHaveText('Elder was not home in Holon');
 
     await page.getByTestId('dashboard-needs-volunteer-link').click();
     await expect(page.getByTestId('coordinator-deliveries-page')).toBeVisible();

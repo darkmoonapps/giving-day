@@ -1,4 +1,4 @@
-import { Anchor, SimpleGrid, Stack, Table } from '@mantine/core';
+import { Anchor, Progress, SimpleGrid, Stack, Table } from '@mantine/core';
 import { getActiveCoordinatorCities } from '@giving-day/shared';
 import {
   AppAlert,
@@ -13,16 +13,25 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   useGetDistributionDay,
   useGetDistributionDayDashboard,
+  useListDayDeliveries,
   useListDayParticipations,
+  type DayDeliveriesResponseDto,
   type DayParticipationCoordinatorRowDto,
+  type DeliveryResponseDto,
+  type DeliveryVolunteerDto,
 } from '../api/generated/api';
 import { StatCard } from '../components/stat-card';
 import { CoordinatorDayDetailsForm } from '../distribution-days/coordinator-day-details-form';
+import {
+  deliveryProgressFromCounts,
+  progressPercent,
+} from '../distribution-days/delivery-progress';
 import {
   formatDayHours,
   formatDistributionDate,
   isUuid,
 } from '../distribution-days/format-day';
+import { notDeliveredReasonI18nKey } from '../distribution-days/not-delivered-reason';
 import { useDistributionDaySse } from '../distribution-days/use-distribution-day-sse';
 import { useLanguage } from '../i18n/use-language';
 import { AppChrome } from '../layout/app-chrome';
@@ -46,6 +55,30 @@ function byStatus(
   status: DayParticipationCoordinatorRowDto['responseStatus']
 ): DayParticipationCoordinatorRowDto[] {
   return responses.filter((row) => row.responseStatus === status);
+}
+
+function isCoordinatorDeliveries(
+  value: DayDeliveriesResponseDto
+): value is DayDeliveriesResponseDto & {
+  assignableVolunteers: DeliveryVolunteerDto[];
+  unassignedCount: number;
+} {
+  return (
+    Array.isArray(value.assignableVolunteers) &&
+    typeof value.unassignedCount === 'number'
+  );
+}
+
+function coordinatorDayDeliveries(
+  payload: DayDeliveriesResponseDto | undefined
+): DeliveryResponseDto[] {
+  if (payload === undefined) {
+    return [];
+  }
+  if (!isCoordinatorDeliveries(payload)) {
+    return [];
+  }
+  return payload.deliveries;
 }
 
 export function CoordinatorDayDashboardPage(): JSX.Element {
@@ -72,10 +105,17 @@ export function CoordinatorDayDashboardPage(): JSX.Element {
   const responsesQuery = useListDayParticipations(cityId ?? '', dayId ?? '', {
     query: { enabled: allowed },
   });
+  const deliveriesQuery = useListDayDeliveries(cityId ?? '', dayId ?? '', {
+    query: { enabled: allowed },
+  });
   const liveState = useDistributionDaySse(cityId, dayId, allowed);
 
   const dashboard = dashboardQuery.data;
   const responses = responsesQuery.data?.responses ?? [];
+  const deliveries = coordinatorDayDeliveries(deliveriesQuery.data);
+  const notDeliveredRows = deliveries.filter(
+    (delivery) => delivery.status === 'not_delivered'
+  );
   const loading =
     dashboardQuery.isLoading ||
     responsesQuery.isLoading ||
@@ -86,6 +126,10 @@ export function CoordinatorDayDashboardPage(): JSX.Element {
   const confirmed = byStatus(responses, 'confirmed');
   const pending = byStatus(responses, 'no_response');
   const declined = byStatus(responses, 'declined');
+  const progress =
+    dashboard === undefined
+      ? null
+      : deliveryProgressFromCounts(dashboard.deliveries);
 
   const deliveriesPath = `/cities/${cityId}/days/${dayId}/deliveries`;
   const needsVolunteerPath = `${deliveriesPath}?needsVolunteer=1`;
@@ -124,7 +168,7 @@ export function CoordinatorDayDashboardPage(): JSX.Element {
           <AppAlert color="red" title={tCommon('error.unexpected_title')}>
             {t('dashboard_load_error')}
           </AppAlert>
-        ) : loading || dashboard === undefined ? (
+        ) : loading || dashboard === undefined || progress === null ? (
           <LoadingState label={tCommon('loading')} />
         ) : (
           <>
@@ -222,6 +266,12 @@ export function CoordinatorDayDashboardPage(): JSX.Element {
               />
             </SimpleGrid>
 
+            <DeliveryProgressPanel
+              totalActive={progress.totalActive}
+              picked={progress.picked}
+              finalized={progress.finalized}
+            />
+
             <Stack gap="xs">
               <AppButton
                 data-testid="dashboard-view-day-detail"
@@ -301,6 +351,15 @@ export function CoordinatorDayDashboardPage(): JSX.Element {
               )}
             </Stack>
 
+            <NotDeliveredNotesSection
+              cityId={cityId ?? ''}
+              dayId={dayId ?? ''}
+              deliveriesPath={deliveriesPath}
+              loading={deliveriesQuery.isLoading}
+              failed={deliveriesQuery.isError}
+              rows={notDeliveredRows}
+            />
+
             <ResponseList
               testId="dashboard-confirmed-list"
               title={t('confirmed_section')}
@@ -344,6 +403,181 @@ export function CoordinatorDayDashboardPage(): JSX.Element {
         )}
       </Stack>
     </AppChrome>
+  );
+}
+
+function DeliveryProgressPanel({
+  totalActive,
+  picked,
+  finalized,
+}: {
+  totalActive: number;
+  picked: number;
+  finalized: number;
+}): JSX.Element {
+  const { t } = useTranslation('admin');
+  const pickedPct = progressPercent(picked, totalActive);
+  const finalizedPct = progressPercent(finalized, totalActive);
+
+  return (
+    <Stack gap="sm" data-testid="dashboard-delivery-progress">
+      <AppTitle order={2}>{t('delivery_progress_section')}</AppTitle>
+      <Stack gap="xs">
+        <AppText>
+          {t('delivery_progress_picked_label')}:{' '}
+          <span data-testid="dashboard-progress-picked-count">
+            {t('delivery_progress_count', {
+              count: picked,
+              total: totalActive,
+            })}
+          </span>
+        </AppText>
+        <Progress
+          value={pickedPct}
+          color="wisteria"
+          size="lg"
+          radius="sm"
+          aria-label={t('delivery_progress_picked_aria', {
+            count: picked,
+            total: totalActive,
+          })}
+          data-testid="dashboard-progress-picked"
+        />
+      </Stack>
+      <Stack gap="xs">
+        <AppText>
+          {t('delivery_progress_finalized_label')}:{' '}
+          <span data-testid="dashboard-progress-finalized-count">
+            {t('delivery_progress_count', {
+              count: finalized,
+              total: totalActive,
+            })}
+          </span>
+        </AppText>
+        <Progress
+          value={finalizedPct}
+          color={SEMANTIC_COLORS.delivered}
+          size="lg"
+          radius="sm"
+          aria-label={t('delivery_progress_finalized_aria', {
+            count: finalized,
+            total: totalActive,
+          })}
+          data-testid="dashboard-progress-finalized"
+        />
+      </Stack>
+    </Stack>
+  );
+}
+
+function NotDeliveredNotesSection({
+  cityId,
+  dayId,
+  deliveriesPath,
+  loading,
+  failed,
+  rows,
+}: {
+  cityId: string;
+  dayId: string;
+  deliveriesPath: string;
+  loading: boolean;
+  failed: boolean;
+  rows: DeliveryResponseDto[];
+}): JSX.Element {
+  const { t } = useTranslation('admin');
+  const { t: tCommon } = useTranslation('common');
+
+  return (
+    <Stack gap="sm" data-testid="dashboard-not-delivered-notes">
+      <AppTitle order={2}>{t('not_delivered_notes_section')}</AppTitle>
+      {failed ? (
+        <AppAlert color="red" title={tCommon('error.unexpected_title')}>
+          {t('not_delivered_notes_load_error')}
+        </AppAlert>
+      ) : loading ? (
+        <LoadingState label={tCommon('loading')} />
+      ) : rows.length === 0 ? (
+        <Stack gap="xs">
+          <AppText c="dimmed" data-testid="dashboard-not-delivered-empty">
+            {t('not_delivered_notes_empty')}
+          </AppText>
+          <Anchor
+            component={Link}
+            to={deliveriesPath}
+            data-testid="dashboard-not-delivered-open-deliveries"
+          >
+            {t('not_delivered_notes_open_deliveries')}
+          </Anchor>
+        </Stack>
+      ) : (
+        <Table highlightOnHover>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>{t('elder_column')}</Table.Th>
+              <Table.Th>{t('volunteer_column')}</Table.Th>
+              <Table.Th>{t('reason_column')}</Table.Th>
+              <Table.Th>{t('not_delivered_note_column')}</Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {rows.map((delivery) => {
+              const reasonKey = notDeliveredReasonI18nKey(
+                delivery.notDeliveredReason
+              );
+              const volunteer = delivery.volunteer ?? null;
+              return (
+                <Table.Tr
+                  key={delivery.id}
+                  data-testid={`not-delivered-row-${delivery.id}`}
+                >
+                  <Table.Td>
+                    <Anchor
+                      component={Link}
+                      to={`/cities/${cityId}/elders?elderId=${delivery.elder.id}`}
+                      data-testid={`not-delivered-elder-${delivery.elder.id}`}
+                    >
+                      {delivery.elder.fullName.length > 0
+                        ? delivery.elder.fullName
+                        : t('unnamed_elder')}
+                    </Anchor>
+                  </Table.Td>
+                  <Table.Td>
+                    <Anchor
+                      component={Link}
+                      to={`/cities/${cityId}/days/${dayId}/deliveries`}
+                      data-testid={
+                        volunteer === null
+                          ? `not-delivered-volunteer-missing-${delivery.id}`
+                          : `not-delivered-volunteer-${volunteer.id}`
+                      }
+                    >
+                      {volunteer === null
+                        ? t('unnamed_volunteer')
+                        : personName(
+                            volunteer.firstName,
+                            volunteer.lastName,
+                            t('unnamed_volunteer')
+                          )}
+                    </Anchor>
+                  </Table.Td>
+                  <Table.Td data-testid={`not-delivered-reason-${delivery.id}`}>
+                    {reasonKey === null ? t('no_reason') : t(reasonKey)}
+                  </Table.Td>
+                  <Table.Td data-testid={`not-delivered-note-${delivery.id}`}>
+                    {delivery.note !== null &&
+                    delivery.note !== undefined &&
+                    delivery.note.length > 0
+                      ? delivery.note
+                      : t('no_reason')}
+                  </Table.Td>
+                </Table.Tr>
+              );
+            })}
+          </Table.Tbody>
+        </Table>
+      )}
+    </Stack>
   );
 }
 

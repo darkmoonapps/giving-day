@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import {
   getGetDistributionDayDashboardQueryKey,
+  getListDayDeliveriesQueryKey,
   getListDayParticipationsQueryKey,
 } from '../api/generated/api';
 import {
@@ -35,6 +36,9 @@ export function useDistributionDaySse(
       });
       void queryClient.invalidateQueries({
         queryKey: getListDayParticipationsQueryKey(cityId, dayId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: getListDayDeliveriesQueryKey(cityId, dayId),
       });
     };
 
