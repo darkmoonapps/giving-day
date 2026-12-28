@@ -154,11 +154,54 @@ describe('CoordinatorDayDashboardPage', () => {
     expect(
       await screen.findByTestId('dashboard-live-status')
     ).toBeInTheDocument();
+    expect(
+      await screen.findByTestId('dashboard-internal-notes')
+    ).toHaveTextContent('Need extra rice bags');
+    expect(screen.getByTestId('dashboard-internal-notes')).toHaveTextContent(
+      'הערות פנימיות'
+    );
+    expect(screen.getByTestId('dashboard-add-ons')).toHaveTextContent(
+      'holiday honey'
+    );
+    expect(screen.getByTestId('dashboard-add-ons')).toHaveTextContent('תוספות');
 
     await user.click(screen.getByTestId('dashboard-needs-volunteer-link'));
     expect(
       await screen.findByTestId('coordinator-deliveries-page')
     ).toBeInTheDocument();
+  });
+
+  it('hides internal notes and add-ons blocks when empty', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        createDayFetchMock({
+          refresh: 'ok',
+          user: coordinatorUser(),
+          dashboard: holonDayDashboard,
+          responses: HOLON_RESPONSES,
+          day: {
+            ...openDay,
+            internalNotes: null,
+            addOns: [],
+          },
+        })
+      )
+    );
+
+    renderApp(`/cities/${CITY_A_ID}/days/${DAY_ID}/dashboard`);
+
+    expect(
+      await screen.findByTestId('coordinator-dashboard-page')
+    ).toBeInTheDocument();
+    expect(await screen.findByTestId('day-details-form')).toBeInTheDocument();
+    expect(
+      screen.queryByTestId('coordinator-day-meta')
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId('dashboard-internal-notes')
+    ).not.toBeInTheDocument();
+    expect(screen.queryByTestId('dashboard-add-ons')).not.toBeInTheDocument();
   });
 
   it('shows an empty state for not-delivered notes when none exist', async () => {
@@ -341,6 +384,10 @@ describe('CoordinatorDayDashboardPage', () => {
     expect(screen.getByText('לוח בקרה ליום החלוקה')).toBeInTheDocument();
     expect(screen.getByText('התקדמות איסוף ומסירה')).toBeInTheDocument();
     expect(screen.getByText('הערות אי-מסירה')).toBeInTheDocument();
+    expect(screen.getByTestId('dashboard-internal-notes')).toHaveTextContent(
+      'הערות פנימיות'
+    );
+    expect(screen.getByTestId('dashboard-add-ons')).toHaveTextContent('תוספות');
     expect(
       screen.getByTestId(
         `not-delivered-reason-${coordinatorDeliveryNotDelivered.id}`
@@ -358,6 +405,12 @@ describe('CoordinatorDayDashboardPage', () => {
       screen.getByText('Pickup and delivery progress')
     ).toBeInTheDocument();
     expect(screen.getByText('Not-delivered notes')).toBeInTheDocument();
+    expect(screen.getByTestId('dashboard-internal-notes')).toHaveTextContent(
+      'Internal notes'
+    );
+    expect(screen.getByTestId('dashboard-add-ons')).toHaveTextContent(
+      'Add-ons'
+    );
     expect(
       screen.getByTestId('dashboard-progress-picked-count')
     ).toHaveTextContent('4 of 6');

@@ -161,6 +161,8 @@ export type DayFixture = {
   startTime: string;
   endTime: string;
   notesForVolunteers: string | null;
+  /** Coordinators only — omit for volunteer-shaped GET day responses. */
+  internalNotes?: string | null;
   addOns: string[];
   status: 'draft' | 'published' | 'in_progress' | 'closed' | 'cancelled';
   publishedAt: string | null;
@@ -169,6 +171,22 @@ export type DayFixture = {
 };
 
 export const openDay: DayFixture = {
+  id: DAY_ID,
+  cityId: CITY_A_ID,
+  date: '2026-11-15',
+  startTime: '09:00:00',
+  endTime: '14:00:00',
+  notesForVolunteers: 'Bring a folding cart',
+  internalNotes: 'Need extra rice bags',
+  addOns: ['holiday honey'],
+  status: 'published',
+  publishedAt: '2026-10-28T09:00:00.000Z',
+  closedAt: null,
+  myParticipation: null,
+};
+
+/** Volunteer GET day shape — no internalNotes field. */
+export const openDayForVolunteer: DayFixture = {
   id: DAY_ID,
   cityId: CITY_A_ID,
   date: '2026-11-15',

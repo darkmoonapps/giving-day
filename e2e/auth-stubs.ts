@@ -243,6 +243,7 @@ export async function stubDistributionDayApi(
     startTime: '09:00:00',
     endTime: '14:00:00',
     notesForVolunteers: 'Bring a folding cart' as string | null,
+    internalNotes: 'Need extra rice bags' as string | null,
     addOns: ['holiday honey'],
     status: options.dayStatus ?? 'published',
     publishedAt: '2026-10-28T09:00:00.000Z',

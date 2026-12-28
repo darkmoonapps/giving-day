@@ -109,6 +109,16 @@ test.describe('Coordinator distribution-day dashboard', () => {
     await expect(page.getByTestId('coordinator-dashboard-page')).toBeVisible();
     await expect(page.getByTestId('dashboard-live-status')).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(page.getByTestId('dashboard-internal-notes')).toContainText(
+      'Need extra rice bags'
+    );
+    await expect(page.getByTestId('dashboard-internal-notes')).toContainText(
+      'הערות פנימיות'
+    );
+    await expect(page.getByTestId('dashboard-add-ons')).toContainText(
+      'holiday honey'
+    );
+    await expect(page.getByTestId('dashboard-add-ons')).toContainText('תוספות');
     await expect(page.getByTestId('dashboard-stat-volunteers')).toContainText(
       '3'
     );
@@ -155,6 +165,12 @@ test.describe('Coordinator distribution-day dashboard', () => {
     await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
     await expect(page.getByTestId('coordinator-dashboard-page')).toContainText(
       'Distribution day dashboard'
+    );
+    await expect(page.getByTestId('dashboard-internal-notes')).toContainText(
+      'Internal notes'
+    );
+    await expect(page.getByTestId('dashboard-add-ons')).toContainText(
+      'Add-ons'
     );
     await expect(page.getByText('Pickup and delivery progress')).toBeVisible();
     await expect(page.getByText('Not-delivered notes')).toBeVisible();
