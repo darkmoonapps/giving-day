@@ -5,9 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -p tsconfig.json && vite build",
+    "build": "tsc -p tsconfig.json && tsc -p tsconfig.sw.json && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.sw.json",
     "lint": "eslint .",
     "test": "vitest",
     "test:ui": "vitest --ui",
@@ -31,6 +31,8 @@
     "react-dom": "^19.3.1",
     "react-i18next": "^15.4.1",
     "react-router-dom": "^7.18.8",
+    "workbox-core": "^7.4.1",
+    "workbox-precaching": "^7.4.1",
     "zustand": "^5.1.1"
   },
   "devDependencies": {
