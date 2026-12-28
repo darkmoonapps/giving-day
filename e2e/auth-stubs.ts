@@ -40,9 +40,13 @@ function withSeconds(value: string): string {
   return value.length === 5 ? `${value}:00` : value;
 }
 
-function jsonFulfill(route: Route, payload: unknown): Promise<void> {
+function jsonFulfill(
+  route: Route,
+  payload: unknown,
+  status = 200
+): Promise<void> {
   return route.fulfill({
-    status: 200,
+    status,
     contentType: 'application/json',
     body: JSON.stringify(payload),
   });
@@ -172,7 +176,11 @@ export async function stubDistributionDayApi(
     }>;
     onAssign?: (body: Record<string, unknown>) => void;
     onUpdateDay?: (body: Record<string, unknown>) => void;
+    onCloseDay?: () => void;
     onUpdateStatus?: (body: Record<string, unknown>) => void;
+    dayStatus?: 'draft' | 'published' | 'in_progress' | 'closed' | 'cancelled';
+    closedAt?: string | null;
+    closeDayError?: 'already_closed' | 'cannot_close' | 'error';
     cityNameHe?: string;
     cityNameEn?: string;
     centerAddress?: string;
@@ -236,9 +244,14 @@ export async function stubDistributionDayApi(
     endTime: '14:00:00',
     notesForVolunteers: 'Bring a folding cart' as string | null,
     addOns: ['holiday honey'],
-    status: 'published',
+    status: options.dayStatus ?? 'published',
     publishedAt: '2026-10-28T09:00:00.000Z',
-    closedAt: null,
+    closedAt:
+      options.closedAt !== undefined
+        ? options.closedAt
+        : options.dayStatus === 'closed'
+          ? '2026-11-15T14:05:00.000Z'
+          : null,
     myParticipation:
       options.myParticipation === undefined ? null : options.myParticipation,
   };
@@ -313,6 +326,37 @@ export async function stubDistributionDayApi(
       } else if (typeof body.notesForVolunteers === 'string') {
         openDay.notesForVolunteers = body.notesForVolunteers;
       }
+      await jsonFulfill(route, openDay);
+      return;
+    }
+
+    if (method === 'POST' && url.pathname.endsWith('/close')) {
+      if (options.closeDayError === 'already_closed') {
+        await jsonFulfill(
+          route,
+          { statusCode: 409, message: 'distribution_days.already_closed' },
+          409
+        );
+        return;
+      }
+      if (options.closeDayError === 'cannot_close') {
+        await jsonFulfill(
+          route,
+          { statusCode: 400, message: 'distribution_days.cannot_close' },
+          400
+        );
+        return;
+      }
+      if (options.closeDayError === 'error') {
+        await jsonFulfill(route, { message: 'error' }, 500);
+        return;
+      }
+      if (options.onCloseDay !== undefined) {
+        options.onCloseDay();
+      }
+      openDay.status = 'closed';
+      openDay.closedAt = '2026-11-15T14:05:00.000Z';
+      dashboard.status = 'closed';
       await jsonFulfill(route, openDay);
       return;
     }

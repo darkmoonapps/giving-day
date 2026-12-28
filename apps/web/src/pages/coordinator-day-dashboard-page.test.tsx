@@ -12,6 +12,7 @@ import {
   coordinatorUser,
   createDayFetchMock,
   holonDayDashboard,
+  openDay,
   volunteerUser,
 } from '../test/distribution-day-fixtures';
 import { renderApp } from '../test/render';
@@ -375,5 +376,152 @@ describe('CoordinatorDayDashboardPage', () => {
     ).toHaveTextContent('Elder was not home in Holon');
     expect(document.documentElement.dir).toBe('ltr');
     expect(document.documentElement.lang).toBe('en');
+  });
+
+  it('lets a coordinator close a published Holon day after confirmation', async () => {
+    const fetchMock = vi.fn(
+      createDayFetchMock({
+        refresh: 'ok',
+        user: coordinatorUser(),
+        dashboard: holonDayDashboard,
+        responses: HOLON_RESPONSES,
+      })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+
+    renderApp(`/cities/${CITY_A_ID}/days/${DAY_ID}/dashboard`);
+
+    expect(await screen.findByTestId('close-day-button')).toBeInTheDocument();
+    expect(screen.queryByTestId('day-closed-badge')).not.toBeInTheDocument();
+
+    await user.click(screen.getByTestId('close-day-button'));
+    expect(
+      await screen.findByTestId('close-day-confirm-modal')
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'סגירת היום מסיימת אותו ומונעת עריכות נוספות של שעות, הערות, שיבוצים ועדכוני משלוחים.'
+      )
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByTestId('close-day-confirm'));
+
+    expect(await screen.findByTestId('day-closed-badge')).toBeInTheDocument();
+    expect(screen.getByTestId('day-closed-at')).toBeInTheDocument();
+    expect(screen.queryByTestId('close-day-button')).not.toBeInTheDocument();
+    expect(screen.getByTestId('day-details-closed')).toBeInTheDocument();
+
+    const closeCall = fetchMock.mock.calls.find(
+      (call) =>
+        String(call[0]).includes(
+          `/api/cities/${CITY_A_ID}/distribution-days/${DAY_ID}/close`
+        ) && call[1]?.method === 'POST'
+    );
+    expect(closeCall).toBeDefined();
+  });
+
+  it('shows closed badge and hides the close button for a closed day', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        createDayFetchMock({
+          refresh: 'ok',
+          user: coordinatorUser(),
+          day: {
+            ...openDay,
+            status: 'closed',
+            closedAt: '2026-11-15T14:05:00.000Z',
+          },
+          dashboard: {
+            ...holonDayDashboard,
+            status: 'closed',
+          },
+          responses: HOLON_RESPONSES,
+        })
+      )
+    );
+
+    renderApp(`/cities/${CITY_A_ID}/days/${DAY_ID}/dashboard`);
+
+    expect(await screen.findByTestId('day-closed-badge')).toBeInTheDocument();
+    expect(screen.getByTestId('day-closed-at')).toBeInTheDocument();
+    expect(screen.queryByTestId('close-day-button')).not.toBeInTheDocument();
+    expect(screen.getByTestId('day-details-closed')).toBeInTheDocument();
+  });
+
+  it('shows already_closed feedback when closing fails', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        createDayFetchMock({
+          refresh: 'ok',
+          user: coordinatorUser(),
+          closeDay: 'already_closed',
+        })
+      )
+    );
+    const user = userEvent.setup();
+
+    renderApp(`/cities/${CITY_A_ID}/days/${DAY_ID}/dashboard`);
+    await user.click(await screen.findByTestId('close-day-button'));
+    await user.click(await screen.findByTestId('close-day-confirm'));
+
+    expect(
+      await screen.findByTestId('close-day-confirm-error')
+    ).toHaveTextContent('יום החלוקה הזה כבר סגור.');
+  });
+
+  it('shows cannot_close feedback when closing fails', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        createDayFetchMock({
+          refresh: 'ok',
+          user: coordinatorUser(),
+          closeDay: 'cannot_close',
+        })
+      )
+    );
+    const user = userEvent.setup();
+
+    renderApp(`/cities/${CITY_A_ID}/days/${DAY_ID}/dashboard`);
+    await user.click(await screen.findByTestId('close-day-button'));
+    await user.click(await screen.findByTestId('close-day-confirm'));
+
+    expect(
+      await screen.findByTestId('close-day-confirm-error')
+    ).toHaveTextContent('אי אפשר לסגור את יום החלוקה במצב הנוכחי שלו.');
+  });
+
+  it('cancels the close confirmation without calling the API', async () => {
+    const fetchMock = vi.fn(
+      createDayFetchMock({
+        refresh: 'ok',
+        user: coordinatorUser(),
+      })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+
+    renderApp(`/cities/${CITY_A_ID}/days/${DAY_ID}/dashboard`);
+    await user.click(await screen.findByTestId('close-day-button'));
+    expect(
+      await screen.findByRole('dialog', { name: 'לסגור את יום החלוקה?' })
+    ).toBeInTheDocument();
+    await user.click(screen.getByTestId('close-day-cancel'));
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('dialog', { name: 'לסגור את יום החלוקה?' })
+      ).not.toBeInTheDocument();
+    });
+    expect(screen.getByTestId('close-day-button')).toBeInTheDocument();
+    expect(
+      fetchMock.mock.calls.some(
+        (call) =>
+          String(call[0]).includes('/close') && call[1]?.method === 'POST'
+      )
+    ).toBe(false);
   });
 });
