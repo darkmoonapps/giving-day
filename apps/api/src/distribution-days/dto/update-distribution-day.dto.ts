@@ -1,6 +1,8 @@
 import { NOTES_FOR_VOLUNTEERS_MAX_LENGTH } from '@giving-day/shared';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsOptional,
   IsString,
   Matches,
@@ -33,4 +35,23 @@ export class UpdateDistributionDayDto {
   @IsString()
   @MaxLength(NOTES_FOR_VOLUNTEERS_MAX_LENGTH)
   notesForVolunteers?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    example: 'Need extra rice bags',
+    nullable: true,
+  })
+  @IsOptional()
+  @ValidateIf((_object, value) => value !== null)
+  @IsString()
+  @MaxLength(NOTES_FOR_VOLUNTEERS_MAX_LENGTH)
+  internalNotes?: string | null;
+
+  @ApiPropertyOptional({ type: [String], example: ['holiday honey'] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsString({ each: true })
+  @MaxLength(200, { each: true })
+  addOns?: string[];
 }

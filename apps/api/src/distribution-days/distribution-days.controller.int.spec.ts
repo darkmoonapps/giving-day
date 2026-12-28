@@ -390,11 +390,35 @@ describe('Distribution days HTTP authorization', () => {
       );
     });
 
+    it('lets a coordinator update internal notes and add-ons', async () => {
+      currentUser = coordinatorA();
+      mockPrisma.distributionDay.update.mockResolvedValueOnce({
+        ...publishedDay,
+        internalNotes: 'Order more water bottles',
+        addOns: ['holiday honey', 'extra oil'],
+      });
+
+      const response = await request(app.getHttpServer())
+        .patch(`/api/cities/${CITY_A_ID}/distribution-days/${publishedDay.id}`)
+        .send({
+          internalNotes: 'Order more water bottles',
+          addOns: ['holiday honey', 'extra oil'],
+        })
+        .expect(200);
+
+      expect(response.body.internalNotes).toBe('Order more water bottles');
+      expect(response.body.addOns).toEqual(['holiday honey', 'extra oil']);
+    });
+
     it('forbids a volunteer from updating a day', async () => {
       currentUser = volunteerA();
       await request(app.getHttpServer())
         .patch(`/api/cities/${CITY_A_ID}/distribution-days/${publishedDay.id}`)
-        .send({ notesForVolunteers: 'Nope' })
+        .send({
+          notesForVolunteers: 'Nope',
+          internalNotes: 'Secret',
+          addOns: ['nope'],
+        })
         .expect(403);
     });
 
@@ -402,7 +426,10 @@ describe('Distribution days HTTP authorization', () => {
       currentUser = coordinatorB();
       await request(app.getHttpServer())
         .patch(`/api/cities/${CITY_A_ID}/distribution-days/${publishedDay.id}`)
-        .send({ notesForVolunteers: 'Nope' })
+        .send({
+          internalNotes: 'Nope',
+          addOns: ['nope'],
+        })
         .expect(404);
     });
   });

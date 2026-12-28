@@ -270,6 +270,12 @@ export class DistributionDaysService {
       parsed.data.notesForVolunteers === undefined
         ? day.notesForVolunteers
         : trimToNull(parsed.data.notesForVolunteers);
+    const internalNotes =
+      parsed.data.internalNotes === undefined
+        ? day.internalNotes
+        : trimToNull(parsed.data.internalNotes);
+    const addOns =
+      parsed.data.addOns === undefined ? day.addOns : parsed.data.addOns;
 
     const changedFields: string[] = [];
     if (parsed.data.startTime !== undefined) {
@@ -281,6 +287,12 @@ export class DistributionDaysService {
     if (parsed.data.notesForVolunteers !== undefined) {
       changedFields.push('notesForVolunteers');
     }
+    if (parsed.data.internalNotes !== undefined) {
+      changedFields.push('internalNotes');
+    }
+    if (parsed.data.addOns !== undefined) {
+      changedFields.push('addOns');
+    }
 
     const updated = await this.prisma.$transaction(async (tx) => {
       const row = await tx.distributionDay.update({
@@ -289,6 +301,8 @@ export class DistributionDaysService {
           startTime: parseTime(startTime),
           endTime: parseTime(endTime),
           notesForVolunteers,
+          internalNotes,
+          addOns,
         },
       });
 

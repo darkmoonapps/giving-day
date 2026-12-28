@@ -3,17 +3,22 @@ import {
   type UpdateDistributionDay,
 } from '@giving-day/shared';
 import { toTimeInputValue } from '../cities/city-settings-form';
+import { parseAddOnsInput } from './create-day-form';
 
 export interface DayDetailsFormValues {
   startTime: string;
   endTime: string;
   notesForVolunteers: string;
+  internalNotes: string;
+  addOns: string;
 }
 
 export interface DayDetailsFormFieldErrors {
   startTime?: string;
   endTime?: string;
   notesForVolunteers?: string;
+  internalNotes?: string;
+  addOns?: string;
 }
 
 export type ParseDayDetailsFormResult =
@@ -24,10 +29,14 @@ export interface DayDetailsSource {
   startTime: string;
   endTime: string;
   notesForVolunteers: string | null;
+  internalNotes?: string | null;
+  addOns: string[];
   status: string;
 }
 
 const TIME_INPUT = /^([01]\d|2[0-3]):[0-5]\d$/;
+const ADD_ON_MAX_LENGTH = 200;
+const ADD_ONS_MAX_COUNT = 20;
 const FORM_ERROR_KEYS = [
   'required',
   'invalid_time',
@@ -54,6 +63,8 @@ export function dayToFormValues(day: DayDetailsSource): DayDetailsFormValues {
     startTime: toTimeInputValue(day.startTime),
     endTime: toTimeInputValue(day.endTime),
     notesForVolunteers: day.notesForVolunteers ?? '',
+    internalNotes: day.internalNotes ?? '',
+    addOns: day.addOns.join(', '),
   };
 }
 
@@ -79,6 +90,8 @@ export function parseDayDetailsForm(
   const startTime = parseTime(values.startTime);
   const endTime = parseTime(values.endTime);
   const notes = values.notesForVolunteers.trim();
+  const internalNotes = values.internalNotes.trim();
+  const addOns = parseAddOnsInput(values.addOns);
 
   if (!startTime.ok) {
     errors.startTime = startTime.error;
@@ -88,6 +101,15 @@ export function parseDayDetailsForm(
   }
   if (notes.length > NOTES_FOR_VOLUNTEERS_MAX_LENGTH) {
     errors.notesForVolunteers = 'too_long';
+  }
+  if (internalNotes.length > NOTES_FOR_VOLUNTEERS_MAX_LENGTH) {
+    errors.internalNotes = 'too_long';
+  }
+  if (
+    addOns.length > ADD_ONS_MAX_COUNT ||
+    addOns.some((item) => item.length > ADD_ON_MAX_LENGTH)
+  ) {
+    errors.addOns = 'too_long';
   }
   if (
     startTime.ok &&
@@ -107,6 +129,8 @@ export function parseDayDetailsForm(
       startTime: startTime.value,
       endTime: endTime.value,
       notesForVolunteers: notes.length === 0 ? null : notes,
+      internalNotes: internalNotes.length === 0 ? null : internalNotes,
+      addOns,
     },
   };
 }

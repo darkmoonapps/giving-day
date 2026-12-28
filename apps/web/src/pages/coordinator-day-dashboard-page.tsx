@@ -24,6 +24,7 @@ import { StatCard } from '../components/stat-card';
 import { CloseDistributionDayControls } from '../distribution-days/close-distribution-day-controls';
 import { CoordinatorDayDetailsForm } from '../distribution-days/coordinator-day-details-form';
 import { CoordinatorDayMeta } from '../distribution-days/coordinator-day-meta';
+import { isEditableDayStatus } from '../distribution-days/day-details-form';
 import {
   deliveryProgressFromCounts,
   progressPercent,
@@ -223,10 +224,12 @@ export function CoordinatorDayDashboardPage(): JSX.Element {
                   dayId={dayId}
                   day={dayQuery.data}
                 />
-                <CoordinatorDayMeta
-                  internalNotes={dayQuery.data.internalNotes}
-                  addOns={dayQuery.data.addOns}
-                />
+                {!isEditableDayStatus(dayQuery.data.status) ? (
+                  <CoordinatorDayMeta
+                    internalNotes={dayQuery.data.internalNotes}
+                    addOns={dayQuery.data.addOns}
+                  />
+                ) : null}
               </>
             ) : null}
 

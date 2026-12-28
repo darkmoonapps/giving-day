@@ -674,6 +674,9 @@ export interface UpdateDistributionDayDto {
   endTime?: string;
   /** @nullable */
   notesForVolunteers?: string | null;
+  /** @nullable */
+  internalNotes?: string | null;
+  addOns?: string[];
 }
 
 export interface DashboardVolunteerCountsDto {
@@ -5287,7 +5290,7 @@ export function useGetCityPastDistributionDaysStats<TData = Awaited<ReturnType<t
 
 
 /**
- * @summary Update start/end hours and the volunteer-facing note on an existing day
+ * @summary Update hours, volunteer note, internal notes, and add-ons on an existing day
  */
 export const getUpdateDistributionDayUrl = (cityId: string,
     dayId: string,) => {
@@ -5345,7 +5348,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateDistributionDayMutationError = unknown
 
     /**
- * @summary Update start/end hours and the volunteer-facing note on an existing day
+ * @summary Update hours, volunteer note, internal notes, and add-ons on an existing day
  */
 export const useUpdateDistributionDay = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateDistributionDay>>, TError,{cityId: string;dayId: string;data: UpdateDistributionDayDto}, TContext>, request?: SecondParameter<typeof apiFetch>}

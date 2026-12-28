@@ -112,7 +112,7 @@ export class DistributionDaysController {
   @ApiOperation({
     operationId: 'updateDistributionDay',
     summary:
-      'Update start/end hours and the volunteer-facing note on an existing day',
+      'Update hours, volunteer note, internal notes, and add-ons on an existing day',
   })
   @ApiParam({ name: 'cityId', type: String, format: 'uuid' })
   @ApiParam({ name: 'dayId', type: String, format: 'uuid' })

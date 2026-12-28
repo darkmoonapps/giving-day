@@ -99,12 +99,20 @@ export const updateDistributionDaySchema = z
       .max(NOTES_FOR_VOLUNTEERS_MAX_LENGTH, 'too_long')
       .nullable()
       .optional(),
+    internalNotes: z
+      .string()
+      .max(NOTES_FOR_VOLUNTEERS_MAX_LENGTH, 'too_long')
+      .nullable()
+      .optional(),
+    addOns: z.array(z.string().max(200)).max(20).optional(),
   })
   .refine(
     (value) =>
       value.startTime !== undefined ||
       value.endTime !== undefined ||
-      value.notesForVolunteers !== undefined,
+      value.notesForVolunteers !== undefined ||
+      value.internalNotes !== undefined ||
+      value.addOns !== undefined,
     'validation.no_changes'
   );
 
