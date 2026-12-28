@@ -3,13 +3,19 @@ import { IsEmail, IsOptional, IsUUID } from 'class-validator';
 
 export class AddCoordinatorDto {
   @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
     example: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
   })
   @IsOptional()
   @IsUUID()
   userId?: string;
 
-  @ApiPropertyOptional({ example: 'coordinator@example.com' })
+  @ApiPropertyOptional({
+    type: String,
+    format: 'email',
+    example: 'coordinator@example.com',
+  })
   @IsOptional()
   @IsEmail()
   email?: string;

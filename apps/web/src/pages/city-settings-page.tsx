@@ -27,6 +27,7 @@ import {
 } from '../cities/city-settings-form';
 import { isUuid } from '../distribution-days/format-day';
 import { AppChrome } from '../layout/app-chrome';
+import { CityCoordinatorsSection } from './city-coordinators-section';
 import { CityJoinLinksSection } from './city-join-links-section';
 import { CityMessageTemplatesSection } from './city-message-templates-section';
 
@@ -152,6 +153,9 @@ export function CitySettingsPage(): JSX.Element {
                 {t('settings_subtitle')}
               </AppText>
             </div>
+            {cityId !== undefined ? (
+              <CityCoordinatorsSection cityId={cityId} />
+            ) : null}
             {cityId !== undefined ? (
               <CityJoinLinksSection cityId={cityId} />
             ) : null}

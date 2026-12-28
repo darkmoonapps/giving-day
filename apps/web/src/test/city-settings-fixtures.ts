@@ -4,6 +4,8 @@ import {
   placeholdersFor,
 } from '@giving-day/shared';
 import type {
+  CityCoordinatorDto,
+  CityCoordinatorsResponseDto,
   CityJoinLinkCreatedDto,
   CityJoinLinksResponseDto,
   CitySettingsResponseDto,
@@ -12,6 +14,7 @@ import type {
 } from '../api/generated/api';
 import {
   createAuthFetchMock,
+  FAKE_USER_ID,
   mockEmptyResponse,
   mockJsonResponse,
   type AuthFetchStub,
@@ -21,6 +24,37 @@ import {
   coordinatorUser,
   openDay,
 } from './distribution-day-fixtures';
+
+export const HOLON_COORDINATOR_DANA_USER_ID =
+  'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+
+export const holonCoordinatorNoa: CityCoordinatorDto = {
+  membershipId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+  userId: FAKE_USER_ID,
+  firstName: 'Noa',
+  lastName: 'Levi',
+  email: 'noa.levi@example.test',
+  phone: '+972502222222',
+  status: 'active',
+  createdAt: '2026-10-01T09:00:00.000Z',
+  approvedAt: '2026-10-01T09:05:00.000Z',
+};
+
+export const holonCoordinatorDana: CityCoordinatorDto = {
+  membershipId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+  userId: HOLON_COORDINATOR_DANA_USER_ID,
+  firstName: 'Dana',
+  lastName: 'Mizrahi',
+  email: 'dana.mizrahi@example.test',
+  phone: '+972503333333',
+  status: 'active',
+  createdAt: '2026-10-02T09:00:00.000Z',
+  approvedAt: '2026-10-02T09:05:00.000Z',
+};
+
+export const holonCoordinators: CityCoordinatorsResponseDto = {
+  coordinators: [holonCoordinatorNoa, holonCoordinatorDana],
+};
 
 function defaultHolonTemplates(): MessageTemplateResponseDto[] {
   const templates: MessageTemplateResponseDto[] = [];
@@ -101,6 +135,7 @@ export interface CitySettingsFetchStub extends AuthFetchStub {
   settings?: CitySettingsResponseDto;
   joinLinks?: CityJoinLinksResponseDto;
   messageTemplates?: MessageTemplatesResponseDto;
+  coordinators?: CityCoordinatorsResponseDto;
   regenerated?: Partial<
     Record<'volunteer' | 'coordinator', CityJoinLinkCreatedDto>
   >;
@@ -110,6 +145,12 @@ export interface CitySettingsFetchStub extends AuthFetchStub {
   regenerateStatus?: number;
   messageTemplatesStatus?: number;
   upsertTemplateStatus?: number;
+  coordinatorsStatus?: number;
+  addCoordinatorStatus?: number;
+  addCoordinatorCode?: string;
+  removeCoordinatorStatus?: number;
+  removeCoordinatorCode?: string;
+  addedCoordinator?: CityCoordinatorDto;
 }
 
 export function createCitySettingsFetchMock(
@@ -122,6 +163,11 @@ export function createCitySettingsFetchMock(
   });
   let settings = options.settings ?? holonCitySettings;
   let joinLinks = options.joinLinks ?? holonJoinLinks;
+  let coordinators = options.coordinators ?? {
+    coordinators: holonCoordinators.coordinators.map((coordinator) => ({
+      ...coordinator,
+    })),
+  };
   let messageTemplates = options.messageTemplates ?? {
     templates: holonMessageTemplates.templates.map((template) => ({
       ...template,
@@ -134,6 +180,80 @@ export function createCitySettingsFetchMock(
   ): Promise<Response> => {
     const url = String(input);
     const method = init?.method ?? 'GET';
+
+    if (url.includes(`/api/cities/${CITY_A_ID}/coordinators`)) {
+      const removeMatch = /\/api\/cities\/[^/]+\/coordinators\/([^/?]+)$/.exec(
+        url
+      );
+      if (method === 'DELETE' && removeMatch !== null) {
+        if (
+          options.removeCoordinatorStatus !== undefined &&
+          options.removeCoordinatorStatus >= 400
+        ) {
+          return mockJsonResponse(
+            {
+              statusCode: options.removeCoordinatorStatus,
+              message:
+                options.removeCoordinatorCode ?? 'cities.last_coordinator',
+            },
+            options.removeCoordinatorStatus
+          );
+        }
+        const userId = removeMatch[1] ?? '';
+        coordinators = {
+          coordinators: coordinators.coordinators.filter(
+            (coordinator) => coordinator.userId !== userId
+          ),
+        };
+        return mockEmptyResponse(204);
+      }
+
+      if (method === 'POST') {
+        if (
+          options.addCoordinatorStatus !== undefined &&
+          options.addCoordinatorStatus >= 400
+        ) {
+          return mockJsonResponse(
+            {
+              statusCode: options.addCoordinatorStatus,
+              message: options.addCoordinatorCode ?? 'cities.user_not_found',
+            },
+            options.addCoordinatorStatus
+          );
+        }
+        const body =
+          typeof init?.body === 'string'
+            ? (JSON.parse(init.body) as { email?: string; userId?: string })
+            : {};
+        const added =
+          options.addedCoordinator ??
+          ({
+            ...holonCoordinatorDana,
+            email: body.email ?? holonCoordinatorDana.email,
+            userId: body.userId ?? holonCoordinatorDana.userId,
+          } satisfies CityCoordinatorDto);
+        if (
+          !coordinators.coordinators.some(
+            (coordinator) => coordinator.userId === added.userId
+          )
+        ) {
+          coordinators = {
+            coordinators: [...coordinators.coordinators, added],
+          };
+        }
+        return mockJsonResponse(added, 201);
+      }
+
+      if (method === 'GET') {
+        if (
+          options.coordinatorsStatus !== undefined &&
+          options.coordinatorsStatus >= 400
+        ) {
+          return mockEmptyResponse(options.coordinatorsStatus);
+        }
+        return mockJsonResponse(coordinators);
+      }
+    }
 
     if (url.includes(`/api/cities/${CITY_A_ID}/message-templates`)) {
       if (

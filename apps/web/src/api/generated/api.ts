@@ -190,6 +190,11 @@ export interface CityCoordinatorsResponseDto {
   coordinators: CityCoordinatorDto[];
 }
 
+export interface AddCoordinatorDto {
+  userId?: string;
+  email?: string;
+}
+
 export type CityVolunteerListItemDtoRole = typeof CityVolunteerListItemDtoRole[keyof typeof CityVolunteerListItemDtoRole];
 
 
@@ -2967,14 +2972,16 @@ export const getAddCityCoordinatorUrl = (cityId: string,) => {
   return `/api/cities/${cityId}/coordinators`
 }
 
-export const addCityCoordinator = async (cityId: string, options?: RequestInit): Promise<CityCoordinatorDto> => {
+export const addCityCoordinator = async (cityId: string,
+    addCoordinatorDto: AddCoordinatorDto, options?: RequestInit): Promise<CityCoordinatorDto> => {
   
   return apiFetch<CityCoordinatorDto>(getAddCityCoordinatorUrl(cityId),
   {      
     ...options,
-    method: 'POST'
-    
-    
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      addCoordinatorDto,)
   }
 );}
 
@@ -2982,8 +2989,8 @@ export const addCityCoordinator = async (cityId: string, options?: RequestInit):
 
 
 export const getAddCityCoordinatorMutationOptions = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addCityCoordinator>>, TError,{cityId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof addCityCoordinator>>, TError,{cityId: string}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addCityCoordinator>>, TError,{cityId: string;data: AddCoordinatorDto}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addCityCoordinator>>, TError,{cityId: string;data: AddCoordinatorDto}, TContext> => {
 
 const mutationKey = ['addCityCoordinator'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -2995,10 +3002,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addCityCoordinator>>, {cityId: string}> = (props) => {
-          const {cityId} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addCityCoordinator>>, {cityId: string;data: AddCoordinatorDto}> = (props) => {
+          const {cityId,data} = props ?? {};
 
-          return  addCityCoordinator(cityId,requestOptions)
+          return  addCityCoordinator(cityId,data,requestOptions)
         }
 
         
@@ -3007,18 +3014,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type AddCityCoordinatorMutationResult = NonNullable<Awaited<ReturnType<typeof addCityCoordinator>>>
-    
+    export type AddCityCoordinatorMutationBody = AddCoordinatorDto
     export type AddCityCoordinatorMutationError = unknown
 
     /**
  * @summary Add a coordinator to a city
  */
 export const useAddCityCoordinator = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addCityCoordinator>>, TError,{cityId: string}, TContext>, request?: SecondParameter<typeof apiFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addCityCoordinator>>, TError,{cityId: string;data: AddCoordinatorDto}, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof addCityCoordinator>>,
         TError,
-        {cityId: string},
+        {cityId: string;data: AddCoordinatorDto},
         TContext
       > => {
 

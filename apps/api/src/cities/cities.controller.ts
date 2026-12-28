@@ -188,6 +188,7 @@ export class CitiesController {
     subject: 'CityMembership',
     conditions: { role: 'coordinator' },
   })
+  @ApiBody({ type: AddCoordinatorDto })
   @ApiOperation({
     operationId: 'addCityCoordinator',
     summary: 'Add a coordinator to a city',

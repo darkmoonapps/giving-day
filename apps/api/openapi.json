@@ -412,6 +412,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddCoordinatorDto"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "",
@@ -3380,6 +3390,21 @@
         "required": [
           "coordinators"
         ]
+      },
+      "AddCoordinatorDto": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "coordinator@example.com"
+          }
+        }
       },
       "CityVolunteerListItemDto": {
         "type": "object",

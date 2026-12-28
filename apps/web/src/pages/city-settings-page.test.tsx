@@ -198,10 +198,16 @@ describe('CitySettingsPage', () => {
         String(call[0]).includes(`/api/cities/${CITY_A_ID}/settings`)
       )
     ).toBe(false);
+    expect(screen.queryByTestId('city-coordinators')).not.toBeInTheDocument();
     expect(screen.queryByTestId('city-join-links')).not.toBeInTheDocument();
     expect(
       screen.queryByTestId('city-message-templates')
     ).not.toBeInTheDocument();
+    expect(
+      fetchMock.mock.calls.some((call) =>
+        String(call[0]).includes(`/api/cities/${CITY_A_ID}/coordinators`)
+      )
+    ).toBe(false);
     expect(
       fetchMock.mock.calls.some((call) =>
         String(call[0]).includes(`/api/cities/${CITY_A_ID}/join-links`)
