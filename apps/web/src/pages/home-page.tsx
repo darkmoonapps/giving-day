@@ -162,6 +162,16 @@ function CoordinatorCityDays({ cityId }: { cityId: string }): JSX.Element {
       </AppButton>
       <AppButton
         size="sm"
+        variant="light"
+        data-testid="view-notification-logs"
+        onClick={() => {
+          void navigate(`/cities/${cityId}/notification-logs`);
+        }}
+      >
+        {t('view_notification_logs')}
+      </AppButton>
+      <AppButton
+        size="sm"
         data-testid="create-day"
         onClick={() => {
           void navigate(`/cities/${cityId}/days/new`);

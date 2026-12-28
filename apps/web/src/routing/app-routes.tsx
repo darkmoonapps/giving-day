@@ -98,6 +98,10 @@ const CoordinatorAuditLogPage = lazyPage(
   () => import('../pages/coordinator-audit-log-page'),
   'CoordinatorAuditLogPage'
 );
+const CoordinatorNotificationLogsPage = lazyPage(
+  () => import('../pages/coordinator-notification-logs-page'),
+  'CoordinatorNotificationLogsPage'
+);
 
 export function AppRoutes(): JSX.Element {
   return (
@@ -254,6 +258,14 @@ export function AppRoutes(): JSX.Element {
           element={
             <ProtectedRoute>
               <CoordinatorAuditLogPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/cities/:cityId/notification-logs"
+          element={
+            <ProtectedRoute>
+              <CoordinatorNotificationLogsPage />
             </ProtectedRoute>
           }
         />
