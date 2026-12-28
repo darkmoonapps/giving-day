@@ -109,16 +109,13 @@ test.describe('Coordinator distribution-day dashboard', () => {
     await expect(page.getByTestId('coordinator-dashboard-page')).toBeVisible();
     await expect(page.getByTestId('dashboard-live-status')).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    await expect(page.getByTestId('dashboard-internal-notes')).toContainText(
+    await expect(page.getByTestId('day-details-form')).toBeVisible();
+    await expect(page.getByTestId('day-details-internal-notes')).toHaveValue(
       'Need extra rice bags'
     );
-    await expect(page.getByTestId('dashboard-internal-notes')).toContainText(
-      'הערות פנימיות'
-    );
-    await expect(page.getByTestId('dashboard-add-ons')).toContainText(
+    await expect(page.getByTestId('day-details-add-ons')).toHaveValue(
       'holiday honey'
     );
-    await expect(page.getByTestId('dashboard-add-ons')).toContainText('תוספות');
     await expect(page.getByTestId('dashboard-stat-volunteers')).toContainText(
       '3'
     );
@@ -166,12 +163,8 @@ test.describe('Coordinator distribution-day dashboard', () => {
     await expect(page.getByTestId('coordinator-dashboard-page')).toContainText(
       'Distribution day dashboard'
     );
-    await expect(page.getByTestId('dashboard-internal-notes')).toContainText(
-      'Internal notes'
-    );
-    await expect(page.getByTestId('dashboard-add-ons')).toContainText(
-      'Add-ons'
-    );
+    await expect(page.getByLabel('Internal notes')).toBeVisible();
+    await expect(page.getByLabel('Add-ons')).toBeVisible();
     await expect(page.getByText('Pickup and delivery progress')).toBeVisible();
     await expect(page.getByText('Not-delivered notes')).toBeVisible();
     await expect(
@@ -197,7 +190,7 @@ test.describe('Coordinator distribution-day dashboard', () => {
     await expect(page.getByText('Yosef Abraham')).toBeVisible();
   });
 
-  test('coordinator updates Holon day hours and the volunteer note', async ({
+  test('coordinator updates Holon day hours, notes, and add-ons', async ({
     page,
   }) => {
     const patches: Record<string, unknown>[] = [];
@@ -230,12 +223,24 @@ test.describe('Coordinator distribution-day dashboard', () => {
     await expect(page.getByTestId('day-details-notes')).toHaveValue(
       'Bring a folding cart'
     );
+    await expect(page.getByTestId('day-details-internal-notes')).toHaveValue(
+      'Need extra rice bags'
+    );
+    await expect(page.getByTestId('day-details-add-ons')).toHaveValue(
+      'holiday honey'
+    );
 
     await page.getByTestId('day-details-start-time').fill('08:00');
     await page.getByTestId('day-details-end-time').fill('13:00');
     await page
       .getByTestId('day-details-notes')
       .fill('Pick up an additional blanket/package');
+    await page
+      .getByTestId('day-details-internal-notes')
+      .fill('Order more water bottles');
+    await page
+      .getByTestId('day-details-add-ons')
+      .fill('holiday honey, extra oil');
     await page.getByTestId('save-day-details').click();
 
     await expect(page.getByTestId('day-details-success')).toBeVisible();
@@ -244,12 +249,21 @@ test.describe('Coordinator distribution-day dashboard', () => {
         startTime: '08:00',
         endTime: '13:00',
         notesForVolunteers: 'Pick up an additional blanket/package',
+        internalNotes: 'Order more water bottles',
+        addOns: ['holiday honey', 'extra oil'],
       },
     ]);
     await expect(page.getByText('08:00 – 13:00')).toBeVisible();
+    await expect(page.getByTestId('day-details-internal-notes')).toHaveValue(
+      'Order more water bottles'
+    );
+    await expect(page.getByTestId('day-details-add-ons')).toHaveValue(
+      'holiday honey, extra oil'
+    );
 
     await page.getByRole('button', { name: 'English' }).click();
     await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
     await expect(page.getByText('Day hours and notes')).toBeVisible();
+    await expect(page.getByLabel('Internal notes')).toBeVisible();
   });
 });

@@ -190,6 +190,30 @@ export function CoordinatorDayDetailsForm({
                 minRows={3}
                 data-testid="day-details-notes"
               />
+              <Textarea
+                name="internalNotes"
+                label={t('create_day_internal_notes')}
+                description={t('create_day_internal_notes_hint')}
+                value={values.internalNotes}
+                onChange={(event) => {
+                  updateField('internalNotes', inputValue(event));
+                }}
+                error={fieldError(tValidation, errors, 'internalNotes')}
+                minRows={2}
+                maxLength={4000}
+                data-testid="day-details-internal-notes"
+              />
+              <TextInput
+                name="addOns"
+                label={t('create_day_add_ons')}
+                description={t('create_day_add_ons_hint')}
+                value={values.addOns}
+                onChange={(event) => {
+                  updateField('addOns', inputValue(event));
+                }}
+                error={fieldError(tValidation, errors, 'addOns')}
+                data-testid="day-details-add-ons"
+              />
               <AppButton
                 type="submit"
                 loading={updateMutation.isPending}

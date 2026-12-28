@@ -933,6 +933,74 @@ describe('DistributionDaysService', () => {
       );
     });
 
+    it('updates internal notes and add-ons without recording note text', async () => {
+      mockPrisma.distributionDay.findFirst.mockResolvedValue(publishedDay);
+      mockPrisma.distributionDay.update.mockResolvedValue({
+        ...publishedDay,
+        internalNotes: 'Order more water bottles',
+        addOns: ['holiday honey', 'extra oil'],
+      });
+
+      const result = await service.update(
+        CITY_A_ID,
+        publishedDay.id,
+        {
+          internalNotes: 'Order more water bottles',
+          addOns: ['holiday honey', 'extra oil'],
+        },
+        coordinatorA()
+      );
+
+      expect(result.internalNotes).toBe('Order more water bottles');
+      expect(result.addOns).toEqual(['holiday honey', 'extra oil']);
+      expect(mockPrisma.distributionDay.update).toHaveBeenCalledWith({
+        where: { id: publishedDay.id },
+        data: expect.objectContaining({
+          internalNotes: 'Order more water bottles',
+          addOns: ['holiday honey', 'extra oil'],
+        }),
+      });
+      expect(mockAuditLogs.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'distribution_day.update',
+          diff: { changedFields: 'internalNotes,addOns' },
+        }),
+        mockPrisma
+      );
+      const auditCall = mockAuditLogs.record.mock.calls[0]?.[0] as {
+        diff: { changedFields: string };
+      };
+      expect(JSON.stringify(auditCall)).not.toContain(
+        'Order more water bottles'
+      );
+      expect(JSON.stringify(auditCall)).not.toContain('holiday honey');
+    });
+
+    it('clears blank internal notes and empty add-ons', async () => {
+      mockPrisma.distributionDay.findFirst.mockResolvedValue(publishedDay);
+      mockPrisma.distributionDay.update.mockResolvedValue({
+        ...publishedDay,
+        internalNotes: null,
+        addOns: [],
+      });
+
+      const result = await service.update(
+        CITY_A_ID,
+        publishedDay.id,
+        { internalNotes: '   ', addOns: [] },
+        coordinatorA()
+      );
+
+      expect(result.internalNotes).toBeNull();
+      expect(result.addOns).toEqual([]);
+      expect(mockAuditLogs.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          diff: { changedFields: 'internalNotes,addOns' },
+        }),
+        mockPrisma
+      );
+    });
+
     it('rejects a reversed time range', async () => {
       mockPrisma.distributionDay.findFirst.mockResolvedValue(publishedDay);
 

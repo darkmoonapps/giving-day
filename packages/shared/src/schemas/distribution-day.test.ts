@@ -109,4 +109,22 @@ describe('distribution-day schemas', () => {
     ).toEqual({ notesForVolunteers: null });
     expect(updateDistributionDaySchema.safeParse({}).success).toBe(false);
   });
+
+  it('accepts a partial update of internal notes and add-ons', () => {
+    expect(
+      updateDistributionDaySchema.parse({
+        internalNotes: 'Need extra rice bags',
+        addOns: ['holiday honey'],
+      })
+    ).toEqual({
+      internalNotes: 'Need extra rice bags',
+      addOns: ['holiday honey'],
+    });
+    expect(updateDistributionDaySchema.parse({ internalNotes: null })).toEqual({
+      internalNotes: null,
+    });
+    expect(updateDistributionDaySchema.parse({ addOns: [] })).toEqual({
+      addOns: [],
+    });
+  });
 });

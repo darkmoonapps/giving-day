@@ -1683,7 +1683,7 @@
             "bearer": []
           }
         ],
-        "summary": "Update start/end hours and the volunteer-facing note on an existing day",
+        "summary": "Update hours, volunteer note, internal notes, and add-ons on an existing day",
         "tags": [
           "distribution-days"
         ]
@@ -4578,6 +4578,20 @@
             "type": "string",
             "example": "Pick up an additional blanket/package",
             "nullable": true
+          },
+          "internalNotes": {
+            "type": "string",
+            "example": "Need extra rice bags",
+            "nullable": true
+          },
+          "addOns": {
+            "example": [
+              "holiday honey"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },

@@ -554,6 +554,9 @@ export function createDayFetchMock(
       if (typeof options.updateDay === 'function') {
         return mockJsonResponse(options.updateDay(body));
       }
+      const addOns = Array.isArray(body.addOns)
+        ? body.addOns.filter((item): item is string => typeof item === 'string')
+        : currentDay.addOns;
       currentDay = {
         ...currentDay,
         startTime:
@@ -568,6 +571,11 @@ export function createDayFetchMock(
           body.notesForVolunteers,
           currentDay.notesForVolunteers
         ),
+        internalNotes: nextDayNotes(
+          body.internalNotes,
+          currentDay.internalNotes ?? null
+        ),
+        addOns,
       };
       return mockJsonResponse(currentDay);
     }

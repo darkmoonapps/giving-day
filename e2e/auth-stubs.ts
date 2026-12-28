@@ -327,6 +327,16 @@ export async function stubDistributionDayApi(
       } else if (typeof body.notesForVolunteers === 'string') {
         openDay.notesForVolunteers = body.notesForVolunteers;
       }
+      if (body.internalNotes === null) {
+        openDay.internalNotes = null;
+      } else if (typeof body.internalNotes === 'string') {
+        openDay.internalNotes = body.internalNotes;
+      }
+      if (Array.isArray(body.addOns)) {
+        openDay.addOns = body.addOns.filter(
+          (item): item is string => typeof item === 'string'
+        );
+      }
       await jsonFulfill(route, openDay);
       return;
     }
