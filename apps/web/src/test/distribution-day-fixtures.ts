@@ -154,7 +154,21 @@ export function coordinatorUser(overrides: Partial<AuthUser> = {}): AuthUser {
   });
 }
 
-export const openDay = {
+export type DayFixture = {
+  id: string;
+  cityId: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  notesForVolunteers: string | null;
+  addOns: string[];
+  status: 'draft' | 'published' | 'in_progress' | 'closed' | 'cancelled';
+  publishedAt: string | null;
+  closedAt: string | null;
+  myParticipation: Record<string, unknown> | null;
+};
+
+export const openDay: DayFixture = {
   id: DAY_ID,
   cityId: CITY_A_ID,
   date: '2026-11-15',
@@ -162,7 +176,7 @@ export const openDay = {
   endTime: '14:00:00',
   notesForVolunteers: 'Bring a folding cart',
   addOns: ['holiday honey'],
-  status: 'published' as const,
+  status: 'published',
   publishedAt: '2026-10-28T09:00:00.000Z',
   closedAt: null,
   myParticipation: null,
@@ -343,8 +357,8 @@ export const holonDayDashboard = {
 };
 
 export interface DayFetchStub extends AuthFetchStub {
-  day?: typeof openDay;
-  listDays?: Array<typeof openDay>;
+  day?: DayFixture;
+  listDays?: DayFixture[];
   responses?: Array<{
     volunteerId: string;
     firstName: string | null;
@@ -401,6 +415,11 @@ export interface DayFetchStub extends AuthFetchStub {
   openCode?: string;
   updateDay?:
     ((body: Record<string, unknown>) => Record<string, unknown>) | 'error';
+  closeDay?:
+    | ((day: DayFixture) => DayFixture)
+    | 'already_closed'
+    | 'cannot_close'
+    | 'error';
 }
 
 export const holonCitySettingsForDay = {
@@ -460,6 +479,45 @@ export function createDayFetchMock(
         status: 200,
         headers: { 'Content-Type': 'text/event-stream' },
       });
+    }
+
+    if (
+      method === 'POST' &&
+      url.includes(`/api/cities/${CITY_A_ID}/distribution-days/${DAY_ID}/close`)
+    ) {
+      if (options.closeDay === 'already_closed') {
+        return mockJsonResponse(
+          { statusCode: 409, message: 'distribution_days.already_closed' },
+          409
+        );
+      }
+      if (options.closeDay === 'cannot_close') {
+        return mockJsonResponse(
+          { statusCode: 400, message: 'distribution_days.cannot_close' },
+          400
+        );
+      }
+      if (options.closeDay === 'error') {
+        return mockJsonResponse({ message: 'error' }, 500);
+      }
+      const closedAt = '2026-11-15T14:05:00.000Z';
+      const closedDay =
+        typeof options.closeDay === 'function'
+          ? options.closeDay({
+              ...currentDay,
+              status: 'closed' as const,
+              closedAt,
+            })
+          : {
+              ...currentDay,
+              status: 'closed' as const,
+              closedAt,
+            };
+      currentDay = closedDay;
+      listedDays = listedDays.map((day) =>
+        day.id === DAY_ID ? closedDay : day
+      );
+      return mockJsonResponse(closedDay);
     }
 
     if (

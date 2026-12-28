@@ -21,6 +21,7 @@ import {
   type DeliveryVolunteerDto,
 } from '../api/generated/api';
 import { StatCard } from '../components/stat-card';
+import { CloseDistributionDayControls } from '../distribution-days/close-distribution-day-controls';
 import { CoordinatorDayDetailsForm } from '../distribution-days/coordinator-day-details-form';
 import {
   deliveryProgressFromCounts,
@@ -208,12 +209,20 @@ export function CoordinatorDayDashboardPage(): JSX.Element {
             ) : dayQuery.isLoading || dayQuery.data === undefined ? (
               <LoadingState label={tCommon('loading')} />
             ) : cityId !== undefined && dayId !== undefined ? (
-              <CoordinatorDayDetailsForm
-                key={dayId}
-                cityId={cityId}
-                dayId={dayId}
-                day={dayQuery.data}
-              />
+              <>
+                <CloseDistributionDayControls
+                  cityId={cityId}
+                  dayId={dayId}
+                  status={dayQuery.data.status}
+                  closedAt={dayQuery.data.closedAt}
+                />
+                <CoordinatorDayDetailsForm
+                  key={dayId}
+                  cityId={cityId}
+                  dayId={dayId}
+                  day={dayQuery.data}
+                />
+              </>
             ) : null}
 
             <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="sm">
