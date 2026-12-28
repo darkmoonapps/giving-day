@@ -23,7 +23,8 @@
     "**/*.test.tsx",
     "**/*.spec.ts",
     "**/*.spec.tsx",
-    "src/test"
+    "src/test",
+    "src/sw.ts"
   ],
   "references": [{ "path": "./tsconfig.node.json" }]
 }
